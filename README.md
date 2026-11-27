@@ -12,6 +12,7 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
 | --- | --- |
 | Click / tap / Space | Paint a new valley |
 | S | Save the current view as a PNG |
+| M or the speaker button | Turn the nature sounds on or off |
 | `?seed=12345` in the URL | Reopen a valley you liked. The current seed is shown in the corner. |
 
 ## What gets randomised
@@ -23,6 +24,10 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
   - **Birds that suit the time of day:** songbirds and swallows in the morning, a hawk circling at noon, V-shaped formations of geese at golden hour and sunset, and bats at dusk and night. Jungles get colourful parrots.
   - **Butterflies** flutter between flowers, land, slowly open and close their wings, then fly on.
   - **Fireflies** glow at dusk and night.
+  - **Deer** graze in meadows and forests: they lift their heads to look around, wander a few steps, flick their tails, and sometimes have a spotted fawn with them.
+- **Water:** besides rivers, a valley can have a **lake** in the valley floor (misty in the early morning) and a **waterfall** pouring down a mountain cliff, often feeding the river.
+- **Seasons and weather:** some meadows and forests are in **autumn**, with orange and red trees and drifting leaves. Some days bring a light **rain shower**, sometimes with a **rainbow**. A rainbow only appears with the sun behind you, so those scenes leave the sun out of view.
+- **Sound** (speaker button, or press **M**): every sound is generated live in the browser. There's wind that rises with the gusts, flowing water, the waterfall's roar, rain, birdsong by day, crickets and the odd owl at night, and insects humming in the jungle. Sound starts off because browsers don't allow pages to start sound on their own; the site remembers your choice.
 
 ## How it looks realistic
 

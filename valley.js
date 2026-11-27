@@ -146,11 +146,11 @@
   // crest: higher = woods hug the hill tops · fronds: big foreground leaves framing the view
   const BIOMES = {
     meadow: { key: 'meadow', name: 'meadow valley', river: 0.65, trees: [1 / 45, 1 / 110, 1 / 420], patch: 0.55, crest: 1.6,
-      kinds: ['broad', 'broad', 'conifer', 'bush'], fronds: null, mist: 1, mountains: 0.8 },
+      kinds: ['broad', 'broad', 'conifer', 'bush'], fronds: null, mist: 1, mountains: 0.8, deer: true },
     forest: { key: 'forest', name: 'forest valley', river: 0.7, trees: [1 / 4, 1 / 9, 1 / 80], patch: 0.4, crest: 2.2,
-      kinds: ['conifer', 'conifer', 'broad', 'bush'], fronds: [1, 2], mist: 1.15, mountains: 0.85 },
+      kinds: ['conifer', 'conifer', 'broad', 'bush'], fronds: [1, 2], mist: 1.15, mountains: 0.85, deer: true },
     jungle: { key: 'jungle', name: 'jungle valley', river: 0.8, trees: [1 / 3, 1 / 6, 1 / 45], patch: 0.3, crest: 1.4,
-      kinds: ['canopy', 'broad', 'palm', 'bush', 'palm'], fronds: [2, 4], mist: 1.3, mountains: 0.95 },
+      kinds: ['canopy', 'broad', 'palm', 'bush', 'palm'], fronds: [2, 4], mist: 1.3, mountains: 0.95, deer: false },
   };
 
   // Leafy crown: dark rim, mid tone, then sun-side highlights, like light falling on clumps of leaves.
@@ -631,7 +631,10 @@
     const jungle = BIOME.key === 'jungle';
     const grassHue = jungle ? R.range(100, 128) : R.range(78, 118);
     const grassSat = jungle ? R.range(44, 58) : R.range(30, 50);
-    const dryness = jungle ? R.range(0, 0.12) : R.range(0.1, 0.6);
+    const autumn = !jungle && R.chance(0.22);
+    const rainy = !!T.sun && T.name !== 'dawn' && R.chance(0.14);
+    const dryness = jungle ? R.range(0, 0.12) : autumn ? R.range(0.5, 0.8) : R.range(0.1, 0.6);
+    const AUTUMN_HUES = [10, 24, 38, 50];
     const windDir = R.chance(0.65) ? 1 : -1;
     const windBias = windDir * R.range(0.2, 0.45);
 
@@ -644,6 +647,9 @@
     } else if (T.moonChance && R.chance(T.moonChance)) {
       sun = { x: W * R.range(0.15, 0.85), y: horizonY * R.range(0.18, 0.5), r: big * 0.012, col: [236, 240, 255], moon: true };
     }
+    // a rainbow only appears with the sun behind you, so those scenes keep the sun out of view
+    const rainbow = rainy && sun && (horizonY - sun.y) / horizonY < 0.5 && R.chance(0.8);
+    if (rainbow) sun.hidden = true;
     scene.sun = sun;
     const lightX = sun ? sun.x : W * 0.5;
     const sideAt = (x) => (sun ? clamp((lightX - x) / (W * 0.55), -1, 1) : 0);
@@ -673,7 +679,7 @@
           const px = x * sc;
           let r = row[0], gg = row[1], b = row[2];
           r += (light[0] - r) * hz; gg += (light[1] - gg) * hz; b += (light[2] - b) * hz;
-          if (sun) {
+          if (sun && !sun.hidden) {
             const dd = Math.hypot(px - sun.x, (py - sun.y) * 1.15) / big;
             const m = (Math.exp(-dd * 14) * 0.6 + Math.exp(-dd * 4) * 0.28 + Math.exp(-dd * 1.6) * 0.1) * halo;
             r += (scol[0] - r) * m; gg += (scol[1] - gg) * m; b += (scol[2] - b) * m;
@@ -686,7 +692,7 @@
       sky.g.imageSmoothingQuality = 'high';
       sky.g.drawImage(B.c, 0, 0, bw * sc, bh * sc);
       sky.g.fillStyle = css(colAt(1)); sky.g.fillRect(0, bh * sc - 1, W, H);
-      if (sun) {
+      if (sun && !sun.hidden) {
         const g = sky.g;
         if (!sun.moon) {
           const disk = g.createRadialGradient(sun.x, sun.y, sun.r * 0.6, sun.x, sun.y, sun.r * 1.25);
@@ -713,10 +719,11 @@
     {
       const sc = 2, tileW = Math.ceil(W * 1.4 / sc) * sc, cw = tileW / sc, ch = Math.ceil(horizonY * 0.96 / sc);
       const B = pixelBuffer(cw, ch), d = B.d;
-      const per = R.int(6, 9), cover = R.range(...T.cover), th = lerp(0.66, 0.44, cover);
+      const per = R.int(6, 9), cover = rainy ? R.range(0.6, 0.75) : R.range(...T.cover), th = lerp(0.66, 0.44, cover);
       const lx0 = sun ? sun.x - W / 2 : 0, ly0 = sun ? sun.y - horizonY * 0.35 : -1, ll = Math.hypot(lx0, ly0) || 1;
       const lux = lx0 / ll * 0.07, luy = ly0 / ll * 0.07;
-      const lit = hex(T.cloudLit), shd = hex(T.cloudShade), scol = sun ? sun.col : light;
+      const lit = rainy ? mixc(hex(T.cloudLit), [150, 155, 165], 0.45) : hex(T.cloudLit);
+      const shd = rainy ? mixc(hex(T.cloudShade), [70, 75, 85], 0.5) : hex(T.cloudShade), scol = sun ? sun.col : light;
       const night = T.name === 'night' || T.name === 'dusk';
       const alphaMul = night ? 0.7 : 0.97;
       const ox = R.range(0, 50), oy = R.range(0, 50);
@@ -746,7 +753,7 @@
       cl.g.drawImage(B.c, 0, 0, tileW, ch * sc);
       const view = layerCanvas(W, ch * sc);
       let glow = null;
-      if (sun) {
+      if (sun && !sun.hidden) {
         glow = view.g.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, big * 0.32);
         glow.addColorStop(0, css(scol, 0.75 * T.halo)); glow.addColorStop(0.35, css(scol, 0.3 * T.halo)); glow.addColorStop(1, css(scol, 0));
       }
@@ -816,6 +823,28 @@
       const j = river.at(y);
       return Math.abs(x - river.rx[j]) < river.rw[j] / 2 + m;
     };
+    // ── Lake: sits in the widest stretch of valley floor on one hill layer
+    let lake = null;
+    if (R.chance(jungle ? 0.3 : 0.4)) {
+      const li = R.chance(0.6) ? 1 : 2;
+      let bc = -1, bb = 0;
+      for (let c = 0; c < cols; c++) {
+        const x = c * STEP;
+        if (x < W * 0.18 || x > W * 0.82) continue;
+        const band = ridges[li + 1][c] - ridges[li][c];
+        if (band > bb) { bb = band; bc = c; }
+      }
+      if (bc >= 0 && bb > 12 * k) {
+        const ry = clamp(bb * 0.38, 4 * k, gap * 0.07), rx = clamp(W * R.range(0.12, 0.24), ry * 4, W * 0.35);
+        lake = { li, cx: bc * STEP, cy: ridges[li][bc] + bb * 0.55, rx, ry, off: R.range(0, 99) };
+      }
+    }
+    const lakeD = (x, y) => {
+      const dx = (x - lake.cx) / lake.rx, dy = (y - lake.cy) / lake.ry;
+      return (dx * dx + dy * dy) / (1 + (N.n1(x * 0.012 / k + lake.off) - 0.5) * 0.35);
+    };
+    const inLake = (i, x, y, m = 0) => !!lake && i === lake.li && lakeD(x, y) < Math.pow(1 + m / ((lake.rx + lake.ry) / 2), 2);
+    const inWater = (i, x, y, m = 0) => inRiver(x, y, m) || inLake(i, x, y, m);
     const deepW = shade(hsl(jungle ? 168 : 198, 32, 13));
     // how much of each hill layer is wooded (0 = none); woods appear as canopy texture on the hillside
     const FOREST = { meadow: [0.35, 0.25, 0.12, 0], forest: [1, 0.95, 0.55, 0], jungle: [1, 1, 0.75, 0] }[BIOME.key];
@@ -826,6 +855,7 @@
     };
     const canD = hsl(grassHue + (BIOME.key === 'forest' ? 30 : 16), grassSat + 6, 11);
     const canL = hsl(grassHue + (BIOME.key === 'forest' ? 18 : 2), grassSat + 12, jungle ? 31 : 28);
+    if (lake) { lake.shoreC = shade(FOREST[lake.li] > 0.5 ? canD : hsl(grassHue, grassSat, 20)); lake.shore = FOREST[lake.li] > 0.5 ? 0.6 : 0.35; }
     const bankC = hsl(32, 22, jungle ? 18 : 24);
 
     // ── Species
@@ -936,13 +966,34 @@
           const a = clamp(y - ry + 1, 0, 1), dep = y - ry;
           let bankT = 0;
           const side = sideAt(x);
+          if (lake && i === lake.li) {
+            const ld = lakeD(x, y);
+            if (ld < 1) {
+              const yz = clamp((y - (lake.cy - lake.ry)) / (2 * lake.ry), 0, 1);
+              const refl = skyColAt(lerp(0.98, 0.55, yz)), mt = 0.06 + 0.25 * yz;
+              const shore = smooth(0.5, 0.05, yz) * lake.shore;
+              const m = (1 + (N.n2(x * 0.02 / k, y * 0.6 / k) - 0.5) * 0.06) * (1 - smooth(0.75, 1, ld) * 0.3);
+              let r = lerp(lerp(refl[0], deepW[0], mt), lake.shoreC[0], shore) * m;
+              let g2 = lerp(lerp(refl[1], deepW[1], mt), lake.shoreC[1], shore) * m;
+              let b = lerp(lerp(refl[2], deepW[2], mt), lake.shoreC[2], shore) * m;
+              if (sun && !sun.hidden) {
+                const gl = Math.exp(-Math.abs(x - sun.x) / (W * 0.03)) * T.halo * (sun.moon ? 0.45 : 0.8) * smooth(0.4, 0.8, N.n2(x * 0.15 / k, y * 1.2 / k));
+                r += (sun.col[0] - r) * gl; g2 += (sun.col[1] - g2) * gl; b += (sun.col[2] - b) * gl;
+              }
+              const fz = fogBase * 0.6;
+              d[o] = lerp(r, fog[0], fz); d[o + 1] = lerp(g2, fog[1], fz); d[o + 2] = lerp(b, fog[2], fz);
+              d[o + 3] = 255 * a;
+              continue;
+            }
+            if (ld < 1.2) bankT = Math.pow(1 - (ld - 1) / 0.2, 1.3) * 0.75;
+          }
           if (rhw >= 0) {
             const dxr = Math.abs(x - rcx);
             if (dxr < rhw) {
               const edge = smooth(rhw * 0.55, rhw, dxr);
               const m = (1 + (N.n2(x * 0.02 / k, y * 0.5 / k) - 0.5) * 0.07 + (N.n2(x * 0.006 / k, y * 0.04 / k) - 0.5) * 0.06) * (1 - edge * 0.4);
               let r = wr * m, g2 = wg * m, b = wb * m;
-              if (sun) {
+              if (sun && !sun.hidden) {
                 const gl = Math.exp(-Math.abs(x - sun.x) / (W * 0.025 * (1 + rz * 4))) * T.halo * (sun.moon ? 0.45 : 0.85)
                   * smooth(0.35, 0.75, N.n2(x * 0.2 / k, y * 1.3 / k));
                 r += (sun.col[0] - r) * gl; g2 += (sun.col[1] - g2) * gl; b += (sun.col[2] - b) * gl;
@@ -952,7 +1003,7 @@
               d[o + 3] = 255 * a;
               continue;
             }
-            bankT = Math.pow(clamp(1 - (dxr - rhw) / bankW, 0, 1), 1.3) * 0.85;
+            bankT = Math.max(bankT, Math.pow(clamp(1 - (dxr - rhw) / bankW, 0, 1), 1.3) * 0.85);
           }
           const facing = slopeCol[x] * Math.exp(-dep / (40 * k)) * 1.4 + du * 55;
           const crest = Math.exp(-dep / (5 * k)) * T.rim * (0.25 + lowSun * 0.35);
@@ -1001,7 +1052,7 @@
           const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H;
           if (lo <= ry) continue;
           const y = lerp(ry, lo, P()), len = (1.2 + (y - top) / gap * 6) * k * (0.6 + i * 0.4);
-          if (inRiver(x, y) || forestAt(i, x, y) > 0.5) continue;
+          if (inWater(i, x, y) || forestAt(i, x, y) > 0.5) continue;
           g.moveTo(x, y); g.lineTo(x + P.range(-0.4, 0.4) * len, y - len);
         }
         g.stroke();
@@ -1015,7 +1066,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 3 : H;
         if (lo <= ry) continue;
         const y = lerp(ry + 1, lo, P());
-        if (inRiver(x, y, 1) || forestAt(i, x, y) > 0.4) continue;
+        if (inWater(i, x, y, 1) || forestAt(i, x, y) > 0.4) continue;
         const dn = N.fbm2(x * 0.004 / k + 50, y * 0.015 / k, 2);
         if (P() > smooth(0.35, 0.65, dn) * 0.9 + 0.04) continue;
         const depthScale = 0.6 + 0.6 * clamp((y - ry) / (gap * 0.25), 0, 1);
@@ -1027,12 +1078,13 @@
     };
 
     // ── Trees, baked into the hill layers
-    const treeCols = (fogAmt, dh) => {
-      const hb = grassHue + (jungle ? 8 : 12) + dh, sb = grassSat + (jungle ? 10 : 2);
+    const treeCols = (fogAmt, dh, conifer) => {
+      const fall = autumn && !conifer && !P.chance(0.2);
+      const hb = fall ? P.pick(AUTUMN_HUES) : grassHue + (jungle ? 8 : 12) + dh, sb = fall ? 68 : grassSat + (jungle ? 10 : 2), la = fall ? 8 : 0;
       return {
-        leafD: css(shade(hsl(hb + 8, sb, 11), fogAmt)),
-        leafM: css(shade(hsl(hb, sb + 4, 21), fogAmt)),
-        leafL: css(mixc(shade(hsl(hb - 12, sb + 6, 35), fogAmt), light, 0.08 * T.dir), 0.92),
+        leafD: css(shade(hsl(hb + (fall ? -4 : 8), sb, 11 + la * 0.5), fogAmt)),
+        leafM: css(shade(hsl(hb, sb + 4, 21 + la), fogAmt)),
+        leafL: css(mixc(shade(hsl(hb + (fall ? 6 : -12), sb + 6, 35 + la), fogAmt), light, 0.08 * T.dir), 0.92),
         trunk: css(shade(hsl(24, 22, 15), fogAmt)),
         bark: css(shade(hsl(30, 10, 44), fogAmt)),
       };
@@ -1052,13 +1104,13 @@
         const t = clamp((y - top) / (bottom - top), 0, 1);
         const kind = P.pick(BIOME.kinds);
         const h = lerp(TREE_H[i][0], TREE_H[i][1], t) * k * P.range(0.7, 1.3) * (kind === 'canopy' ? 1.35 : kind === 'bush' ? 0.4 : 1);
-        if (inRiver(x, y, h * 0.25)) continue;
+        if (inWater(i, x, y, h * 0.25)) continue;
         list.push({ x, y, h, kind, t });
       }
       list.sort((a, b) => a.y - b.y);
       for (const tr of list) {
         const fz = clamp(LAYERS[i].fog + (1 - tr.t) * 0.1, 0, 0.9), side = sideAt(tr.x) >= 0 ? 1 : -1;
-        const c = treeCols(fz, tr.kind === 'conifer' ? 22 : P.range(-6, 6));
+        const c = treeCols(fz, tr.kind === 'conifer' ? 22 : P.range(-6, 6), tr.kind === 'conifer');
         g.fillStyle = `rgba(0,0,0,${0.22 * (1 - fz) * daylight})`;
         g.beginPath(); g.ellipse(tr.x - side * tr.h * 0.18, tr.y + tr.h * 0.01, tr.h * 0.28, tr.h * 0.045, 0, 0, TAU); g.fill();
         TREES[tr.kind](g, tr.x, tr.y, tr.h, c, P, side);
@@ -1079,14 +1131,15 @@
         if (lo <= ry) continue;
         const y = lerp(ry + cs * 0.3, lo, P());
         const fm = forestAt(i, x, y);
-        if (fm < 0.35 || P() > fm || inRiver(x, y, cs)) continue;
+        if (fm < 0.35 || P() > fm || inWater(i, x, y, cs)) continue;
         pts.push([x, y]);
       }
       pts.sort((a, b) => a[1] - b[1]);
       const fz = LAYERS[i].fog;
       const sets = [0, 1, 2, 3].map((q) => {
-        const hb = grassHue + (jungle ? 6 : 12) + (q - 1.5) * 7, sb = grassSat + (jungle ? 12 : 4);
-        return [css(shade(hsl(hb + 8, sb, 10), fz)), css(shade(hsl(hb, sb + 4, 19 + q * 2), fz)), css(mixc(shade(hsl(hb - 12, sb + 6, 31 + q * 2), fz), light, 0.08 * T.dir))];
+        const fall = autumn && q < 3;
+        const hb = fall ? AUTUMN_HUES[q] : grassHue + (jungle ? 6 : 12) + (q - 1.5) * 7, sb = fall ? 66 : grassSat + (jungle ? 12 : 4), la = fall ? 7 : 0;
+        return [css(shade(hsl(hb + (fall ? -4 : 8), sb, 10 + la * 0.5), fz)), css(shade(hsl(hb, sb + 4, 19 + q * 2 + la), fz)), css(mixc(shade(hsl(hb + (fall ? 6 : -12), sb + 6, 31 + q * 2 + la), fz), light, 0.08 * T.dir))];
       });
       const conSets = [0, 1].map((q) => {
         const hb = grassHue + 32 + q * 8, sb = grassSat;
@@ -1129,7 +1182,7 @@
           const peakH = Math.min(H, W) * R.range(0.09, 0.22) * (m === 0 ? 1 : 0.7) * (jungle ? 1.35 : 1), freq = R.range(2, 4.5), off = R.range(0, 999);
           const mys = new Float32Array(Math.ceil(W) + 2);
           for (let x = 0; x < mys.length; x++) {
-            const n = N.fbm1(x / span * freq + off, 7), v = clamp((n - 0.28) / 0.45, 0, 1);
+            const n = N.fbm1(x / span * freq + off, 7), v0 = Math.max(0, (n - 0.28) / 0.45), v = v0 / (1 + v0 * 0.35) * 1.35; // soft top, no flat plateaus
             mys[x] = horizonY + gap * 0.04 - peakH * (0.12 + 0.88 * Math.pow(v, jungle ? 0.85 : 1.3));
           }
           let mTop = Infinity; for (const v of mys) mTop = Math.min(mTop, v);
@@ -1165,6 +1218,39 @@
           B.commit();
           g.imageSmoothingQuality = 'high';
           g.drawImage(B.c, 0, top, bw, bh);
+          if (m === ranges - 1 && R.chance(jungle ? 0.75 : 0.45)) {
+            // a tall cliff, preferably right where the river begins
+            const want = river ? river.rx[river.at(horizonY + 2)] : null;
+            let wx = -1, best = -1;
+            for (let q = 0; q < 40; q++) {
+              const near = want != null && q < 20;
+              const x = near ? clamp(want + R.range(-0.06, 0.06) * W, W * 0.1, W * 0.9) : R.range(0.15, 0.85) * W;
+              const hgt = horizonY - mys[x | 0] - (near ? 0 : peakH * 0.25);
+              if (hgt > best) { best = hgt; wx = x; }
+            }
+            const wtop = mys[wx | 0] + (horizonY - mys[wx | 0]) * R.range(0.12, 0.3), wbot = horizonY + gap * 0.03;
+            const vis = Math.min(wbot, ridgeAt(ridges[0], wx) - 1);
+            if (best > peakH * 0.35 && vis > wtop + (wbot - wtop) * 0.35) {
+              const ww = Math.max(2, W * R.range(0.005, 0.011));
+              const wcol = mixc(mixc([245, 250, 255], light, 0.25), fog, mFog * 0.6);
+              const wet = g.createLinearGradient(wx - ww * 1.2, 0, wx + ww * 1.2, 0);
+              wet.addColorStop(0, 'rgba(0,0,0,0)'); wet.addColorStop(0.5, 'rgba(0,0,0,0.16)'); wet.addColorStop(1, 'rgba(0,0,0,0)');
+              g.fillStyle = wet; g.fillRect(wx - ww * 1.2, wtop + ww, ww * 2.4, wbot - wtop - ww);
+              const wg = g.createLinearGradient(0, wtop, 0, wbot);
+              wg.addColorStop(0, css(wcol, 0.75)); wg.addColorStop(1, css(wcol, 0.9));
+              g.fillStyle = wg; g.beginPath();
+              g.moveTo(wx - ww * 0.35, wtop); g.lineTo(wx + ww * 0.35, wtop);
+              g.quadraticCurveTo(wx + ww * 0.55, (wtop + wbot) / 2, wx + ww * 0.6, wbot); g.lineTo(wx - ww * 0.6, wbot);
+              g.quadraticCurveTo(wx - ww * 0.55, (wtop + wbot) / 2, wx - ww * 0.35, wtop); g.fill();
+              const spg = g.createRadialGradient(wx, wbot, 0, wx, wbot, ww * 4);
+              spg.addColorStop(0, css(wcol, 0.6)); spg.addColorStop(1, css(wcol, 0));
+              g.fillStyle = spg; g.fillRect(wx - ww * 4, wbot - ww * 4, ww * 8, ww * 8);
+              scene.waterfall = {
+                x: wx, top: wtop, bottom: wbot, vis, w: ww, col: css(mixc(wcol, [255, 255, 255], 0.4)), spray: css(wcol, 0.35),
+                streaks: Array.from({ length: 26 }, () => ({ u: R.range(-0.9, 0.9), o: R.range(0, 1), sp: R.range(0.5, 1.0), len: R.range(0.12, 0.3) })),
+              };
+            }
+          }
         }
       }
       const mist = g.createLinearGradient(0, horizonY - gap * 0.2, 0, horizonY + gap * 0.15);
@@ -1183,6 +1269,24 @@
       g.fillStyle = mist; g.fillRect(0, m1 - gap * 0.12, W, M1 - m1 + gap * 0.12);
     }
     scene.far = far;
+
+    if (rainbow) {
+      const rb = layerCanvas(), g = rb.g;
+      const cx = W * R.range(0.3, 0.7), cy = horizonY + gap * R.range(0.1, 0.35), rad = Math.max(W, H * 1.2) * R.range(0.42, 0.6);
+      const bw = rad * 0.012, bands = ['#ff3b30', '#ff9500', '#ffd60a', '#34c759', '#30b0ff', '#3a5cff', '#8e44ff'];
+      if ('filter' in g) g.filter = `blur(${Math.max(1, rad * 0.005)}px)`;
+      g.lineWidth = bw * 1.2;
+      bands.forEach((c, q) => { g.strokeStyle = c; g.globalAlpha = 0.17; g.beginPath(); g.arc(cx, cy, rad - q * bw, Math.PI, TAU); g.stroke(); });
+      g.filter = 'none'; g.globalAlpha = 1;
+      const inner = g.createRadialGradient(cx, cy, rad * 0.5, cx, cy, rad - bands.length * bw);
+      inner.addColorStop(0, 'rgba(255,255,255,0)'); inner.addColorStop(1, 'rgba(255,255,255,0.06)');
+      g.fillStyle = inner; g.beginPath(); g.arc(cx, cy, rad - bands.length * bw, Math.PI, TAU); g.fill();
+      g.globalCompositeOperation = 'destination-out';
+      const fade = g.createLinearGradient(0, horizonY - gap * 0.15, 0, horizonY + gap * 0.25);
+      fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = fade; g.fillRect(0, horizonY - gap * 0.15, W, H);
+      scene.rainbow = rb;
+    }
 
     // ── Dynamic meadow layers
     const LCFG = [
@@ -1203,6 +1307,13 @@
       if (i === 1) flowerHaze(layer.g, 1, 3200 * (W * H) / 1.5e6, 0.5, 1.2);
       woods(layer.g, i);
       plantTrees(layer.g, i);
+      if (lake && lake.li === i && ['dawn', 'morning', 'dusk'].includes(T.name)) {
+        const g = layer.g;
+        g.save(); g.translate(lake.cx, lake.cy - lake.ry * 0.2); g.scale(1, 0.18);
+        const mg = g.createRadialGradient(0, 0, 0, 0, 0, lake.rx * 1.1);
+        mg.addColorStop(0, css(mixc(fog, [255, 255, 255], 0.4), 0.4)); mg.addColorStop(1, css(fog, 0));
+        g.fillStyle = mg; g.beginPath(); g.arc(0, 0, lake.rx * 1.1, 0, TAU); g.fill(); g.restore();
+      }
       const top = minOf(ys), bottom = lower ? maxOf(lower) + 8 : H + 10;
       const lo = (x) => (lower ? ridgeAt(lower, x) + 8 : H + 12);
 
@@ -1229,7 +1340,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x), band = l2 - ry;
         if (band <= 0 || P() > band / maxBand) continue;
         const y = ry + 1 + P() * (band - 1);
-        if (inRiver(x, y, 2 * k) || forestAt(i, x, y) > 0.35) continue;
+        if (inWater(i, x, y, 2 * k) || forestAt(i, x, y) > 0.35) continue;
         const dn = N.fbm2(x * 0.004 / k + 50, y * 0.015 / k, 3);
         if (P() > smooth(0.3, 0.62, dn) * 0.88 + 0.08) continue;
         const si = pickSpecies(x, y), sp = species[si];
@@ -1262,7 +1373,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x);
         if (l2 <= ry) continue;
         const y = ry + P() * (l2 - ry);
-        if (inRiver(x, y) || forestAt(i, x, y) > 0.5) continue;
+        if (inWater(i, x, y) || forestAt(i, x, y) > 0.5) continue;
         const t = clamp((y - top) / (bottom - top), 0, 1);
         const b = {
           x, y, h: lerp(gc.h[0], gc.h[1], t) * k * P.range(0.55, 1.35), w: gc.w * k * (0.6 + t * 0.8),
@@ -1279,7 +1390,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x);
         if (l2 <= ry) continue;
         const y = ry + P() * (l2 - ry);
-        if (inRiver(x, y, 1)) continue;
+        if (inWater(i, x, y, 1)) continue;
         const t = clamp((y - top) / (bottom - top), 0, 1);
         seeds.push({ x, y, h: lerp(cfg.hMin * 1.1, cfg.hMax * 1.25, t) * k * P.range(0.7, 1.2), lean: P.range(-0.2, 0.2), flex: P.range(0.14, 0.24), sz: (i === 3 ? 2.2 : 1.1) * k * (0.6 + t * 0.8), ph: P() * TAU });
       }
@@ -1290,6 +1401,29 @@
         i, canvas: layer, flowers, blades, front, bodyShades, tipShades, seeds, straw, strawDark,
         stemCol, stemLit, leafCol, leafVein, stemW: cfg.stemW * k, detailed: !!cfg.leaves, tips: gc.tips,
       });
+    }
+
+    // ── Deer grazing in the middle distance
+    scene.deer = [];
+    if (BIOME.deer && T.name !== 'night' && !rainy && R.chance(0.6)) {
+      const ys = ridges[2], lower = ridges[3], top = minOf(ys), bottom = maxOf(lower);
+      const n = R.int(1, 4), hx = W * R.range(0.15, 0.85);
+      for (let q = 0, tries = 0; q < n && tries < 300; tries++) {
+        const x = hx + P.range(-0.1, 0.1) * W, ry = ridgeAt(ys, x), lo = ridgeAt(lower, x);
+        if (x < W * 0.05 || x > W * 0.95 || lo - ry < 10 * k) continue;
+        const y = lerp(ry, lo, P.range(0.15, 0.7));
+        if (inWater(2, x, y, 10 * k) || forestAt(2, x, y) > 0.3) continue;
+        const t = clamp((y - top) / (bottom - top), 0, 1);
+        scene.deer.push({ x, y, s: lerp(12, 34, t) * k * 1.9 * P.range(0.85, 1.1), dir: P.chance(0.5) ? 1 : -1, state: 'graze', timer: P.range(1, 6),
+          head: 0, ph: P() * TAU, tailT: P.range(0, 3), flick: 0, fawn: q > 0 && P.chance(0.3) });
+        q++;
+      }
+      scene.deer.sort((a, b) => a.y - b.y);
+      const fz = LAYERS[2].fog;
+      scene.deerCol = {
+        body: css(shade(hsl(26, 45, 33), fz)), dark: css(shade(hsl(24, 40, 16), fz)),
+        light: css(shade(hsl(32, 32, 58), fz)), white: css(shade(hsl(40, 20, 88), fz)),
+      };
     }
 
     // ── Particles
@@ -1303,6 +1437,19 @@
       const n = R.int(6, 16);
       for (let i = 0; i < n; i++) scene.particles.push({ kind: 'petal', x: P() * W, y: P() * H * 0.8, r: P.range(2, 4) * k, rot: P() * TAU, vr: P.range(-2, 2), col: P.pick(flowerCols), ph: P() * TAU });
     }
+    const leafN = BIOME.key === 'forest' ? R.int(8, 16) : autumn ? R.int(6, 12) : jungle ? R.int(3, 7) : R.int(0, 4);
+    const leafCols = (autumn ? [[10, 75, 45], [24, 85, 50], [40, 85, 52], [50, 80, 55]] : [[grassHue, 45, 32], [grassHue - 25, 55, 42], [55, 60, 50]])
+      .map((c) => css(shade(hsl(c[0], c[1], c[2]))));
+    for (let i = 0; i < leafN; i++) {
+      scene.particles.push({ kind: 'leaf', x: P() * W, y: P() * H * 0.9, r: P.range(3, 5.5) * k, rot: P() * TAU, vr: P.range(-1.5, 1.5), col: P.pick(leafCols), ph: P() * TAU, sway: P.range(0.6, 1.4) });
+    }
+    if (rainy) {
+      const n = Math.round(380 * (W * H) / 1.5e6);
+      scene.rain = {
+        col: css(mixc(light, [205, 215, 230], 0.6)),
+        drops: Array.from({ length: n }, () => ({ x: P() * (W + 200) - 100, y: P() * H, len: P.range(9, 18) * k, sp: P.range(520, 760) * k })),
+      };
+    }
     if (kinds.includes('fireflies')) {
       const n = Math.round(R.range(30, 70) * (W * H) / 1.5e6);
       for (let i = 0; i < n; i++) scene.particles.push({ kind: 'firefly', x: P() * W, y: lerp(horizonY + gap * 0.2, H, P()), ph: P() * TAU, sp: P.range(0.6, 1.6), ox: P() * 100, oy: P() * 100, s: P.range(0.6, 1.3) * k });
@@ -1313,13 +1460,23 @@
       scene.fireflySprite = fc;
     }
 
-    // ── River sparkles
-    scene.river = river; scene.ridges = ridges; scene.ridgeAt = ridgeAt;
-    if (river) {
-      const n = Math.round(160 * (W * H) / 1.5e6);
+    // ── River and lake sparkles
+    scene.river = river; scene.lake = lake; scene.ridges = ridges; scene.ridgeAt = ridgeAt; scene.jungle = jungle;
+    if (river || lake) {
       scene.glints = [];
-      for (let q = 0; q < n; q++) {
-        scene.glints.push({ y: lerp(horizonY + gap * 0.02, H, Math.pow(P(), 0.7)), u: P.range(-0.85, 0.85), sp: P.range(6, 14), ph: P() * TAU, tw: P.range(1.5, 4), len: P.range(0.04, 0.12), x: 0, w: 0, layer: -2 });
+      if (river) {
+        const n = Math.round(160 * (W * H) / 1.5e6);
+        for (let q = 0; q < n; q++) {
+          scene.glints.push({ y: lerp(horizonY + gap * 0.02, H, Math.pow(P(), 0.7)), u: P.range(-0.85, 0.85), sp: P.range(6, 14), ph: P() * TAU, tw: P.range(1.5, 4), len: P.range(0.04, 0.12), x: 0, w: 0, layer: -2 });
+        }
+      }
+      if (lake) {
+        const front = (x, y) => { for (let i = 3; i >= 0; i--) if (y >= ridgeAt(ridges[i], x)) return i; return -1; };
+        for (let q = 0; q < 60; q++) {
+          const a = P() * TAU, rr = Math.sqrt(P()) * 0.9, x = lake.cx + Math.cos(a) * rr * lake.rx, y = lake.cy + Math.sin(a) * rr * lake.ry;
+          if (lakeD(x, y) > 0.85 || front(x, y) !== lake.li) continue;
+          scene.glints.push({ still: true, x, y, w: lake.rx * 0.3, ph: P() * TAU, tw: P.range(1, 3), len: P.range(0.04, 0.12), layer: lake.li });
+        }
       }
       scene.glintCol = sun ? css(mixc(sun.col, [255, 255, 255], 0.4)) : css(light);
       scene.glintAlpha = sun ? (sun.moon ? 0.5 : 0.85) : 0.25;
@@ -1336,7 +1493,7 @@
 
     // ── Butterflies by day
     scene.butterflies = [];
-    const bflyN = { dawn: 3, morning: 9, noon: 8, 'golden hour': 7, sunset: 3 }[T.name] || 0;
+    const bflyN = rainy ? 0 : ({ dawn: 3, morning: 9, noon: 8, 'golden hour': 7, sunset: 3 }[T.name] || 0);
     const nB = Math.round(bflyN * R.range(0.7, 1.4) * Math.sqrt(W * H / 1.5e6));
     const BFLY = jungle
       ? [[205, 85, 52], [30, 95, 52], [50, 95, 55], [330, 70, 55], [0, 0, 95]]
@@ -1375,7 +1532,7 @@
     const over = layerCanvas();
     {
       const g = over.g;
-      if (sun && !sun.moon) {
+      if (sun && !sun.moon && !sun.hidden) {
         const b = g.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, big * 0.75);
         b.addColorStop(0, css(sun.col, 0.35 * T.halo)); b.addColorStop(0.15, css(light, 0.14 * T.halo)); b.addColorStop(1, css(light, 0));
         g.fillStyle = b; g.fillRect(0, 0, W, H);
@@ -1397,6 +1554,7 @@
           g.restore();
         }
       }
+      if (rainy) { g.fillStyle = 'rgba(115,125,140,0.14)'; g.fillRect(0, 0, W, H); }
       const vig = T.name === 'night' ? 0.55 : T.name === 'dusk' ? 0.45 : 0.32;
       const v = g.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H * 0.5, big * 0.85);
       v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${vig})`);
@@ -1416,7 +1574,8 @@
     scene.grade = css(light);
     scene.windCol = new Float32Array(Math.ceil(W / 8) + 2);
     scene.fadeCol = T.sky[0][1];
-    scene.label = `${T.name} ${BIOME.name}${river ? ' with a river' : ''} · ${species.map((s) => s.type).filter((v, i, a) => a.indexOf(v) === i).join(', ')}`;
+    const feats = [river && 'a river', lake && 'a lake', scene.waterfall && 'a waterfall', scene.deer.length && 'deer', rainy && (rainbow ? 'rain and a rainbow' : 'rain')].filter(Boolean);
+    scene.label = `${T.name} ${autumn ? 'autumn ' : ''}${BIOME.name}${feats.length ? ' with ' + feats.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''}`;
     return scene;
   }
 
@@ -1569,6 +1728,15 @@
         ctx.setTransform(c * dpr, s * dpr, -s * dpr, c * dpr, p.x * dpr, p.y * dpr);
         ctx.fillStyle = p.col; ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, TAU); ctx.fill();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      } else if (p.kind === 'leaf') {
+        p.x += (w * 18 + S.windDir * 8 + Math.sin(t * p.sway + p.ph) * 22) * dt * k; p.y += (16 + Math.sin(t * 1.3 + p.ph) * 7) * dt * k; p.rot += p.vr * dt;
+        if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W; }
+        if (p.x > W + 20) p.x = -20; else if (p.x < -20) p.x = W + 20;
+        const c = Math.cos(p.rot), s = Math.sin(p.rot), fl = Math.cos(t * 1.7 + p.ph);
+        ctx.setTransform(c * dpr, s * dpr, -s * fl * dpr, c * fl * dpr, p.x * dpr, p.y * dpr);
+        ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(-p.r, 0);
+        ctx.quadraticCurveTo(0, -p.r * 0.6, p.r, 0); ctx.quadraticCurveTo(0, p.r * 0.6, -p.r, 0); ctx.fill();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       } else if (p.kind === 'firefly') {
         const N = S.N;
         p.x += ((N.n1(t * 0.2 * p.sp + p.ox) - 0.5) * 40 + w * 4) * dt * k;
@@ -1596,6 +1764,7 @@
     if (!G) return;
     const r = S.river, hz = S.horizonY, gap = H - hz;
     for (const g of G) {
+      if (g.still) continue;
       const z = clamp((g.y - hz) / gap, 0, 1);
       g.y += g.sp * (0.25 + z * z * 3) * dt * S.k;
       if (g.y > H) g.y = hz + gap * (0.02 + Math.random() * 0.25);
@@ -1838,6 +2007,215 @@
     }
   }
 
+  // ───────────────────────── waterfall ─────────────────────────
+  function drawWaterfall(t) {
+    const wf = S.waterfall;
+    if (!wf) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(wf.x - wf.w, wf.top, wf.w * 2, wf.vis - wf.top); ctx.clip();
+    ctx.strokeStyle = wf.col; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.6, wf.w * 0.14);
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    const span = wf.vis - wf.top;
+    for (const st of wf.streaks) {
+      const L = span * st.len, y = wf.top - L + ((st.o + t * st.sp) % 1) * (span + L);
+      const x = wf.x + st.u * wf.w * 0.5 + Math.sin(y * 0.05 + st.u * 5) * wf.w * 0.05;
+      ctx.moveTo(x, y); ctx.lineTo(x, y + L);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    if (wf.vis >= wf.bottom - 2) {
+      const r = wf.w * (3 + 0.4 * Math.sin(t * 2.3));
+      const g = ctx.createRadialGradient(wf.x, wf.bottom, 0, wf.x, wf.bottom, r);
+      g.addColorStop(0, wf.spray); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(wf.x - r, wf.bottom - r, r * 2, r * 2);
+    }
+  }
+
+  // ───────────────────────── deer ─────────────────────────
+  function updateDeer(t, dt) {
+    for (const d of S.deer) {
+      d.timer -= dt;
+      if (d.timer <= 0) {
+        const r = Math.random();
+        if (d.state === 'graze') {
+          d.state = r < 0.55 ? 'alert' : 'walk';
+          if (d.state === 'walk' && Math.random() < 0.35) d.dir *= -1;
+          d.timer = 1.5 + Math.random() * 3;
+        } else {
+          d.state = r < 0.7 ? 'graze' : d.state === 'alert' ? 'walk' : 'alert';
+          d.timer = d.state === 'graze' ? 3 + Math.random() * 7 : 1.5 + Math.random() * 3;
+        }
+      }
+      const headT = d.state === 'graze' ? 0 : d.state === 'alert' ? 1 : 0.6;
+      d.head += (headT - d.head) * Math.min(1, dt * 2.5);
+      if (d.state === 'walk') {
+        d.x += d.dir * d.s * 0.35 * dt; d.ph += dt * 6;
+        if (d.x < W * 0.03 || d.x > W * 0.97) d.dir *= -1;
+      }
+      d.tailT -= dt;
+      if (d.tailT <= 0) { d.flick = 1; d.tailT = 1 + Math.random() * 4; }
+      d.flick = Math.max(0, d.flick - dt * 4);
+    }
+  }
+
+  function drawDeer(t) {
+    const C = S.deerCol;
+    const ell = (x, y, rx, ry, rot = 0) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill(); };
+    for (const d of S.deer) {
+      const s = d.s * (d.fawn ? 0.68 : 1), walking = d.state === 'walk';
+      ctx.setTransform(dpr * d.dir, 0, 0, dpr, d.x * dpr, d.y * dpr);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ell(0, 0, s * 0.45, s * 0.05);
+      const leg = (x0, phase, col) => {
+        const sw = walking ? Math.sin(d.ph + phase) * 0.35 : 0;
+        ctx.strokeStyle = col; ctx.lineWidth = s * 0.045;
+        const kx = x0 * s + Math.sin(sw) * s * 0.12;
+        ctx.beginPath(); ctx.moveTo(x0 * s, -s * 0.55); ctx.lineTo(kx, -s * 0.28); ctx.lineTo(kx + Math.sin(sw * 1.3) * s * 0.1 - s * 0.01, 0); ctx.stroke();
+      };
+      leg(0.24, Math.PI, C.dark); leg(-0.3, 0, C.dark);
+      ctx.fillStyle = C.body; ell(0, -s * 0.63, s * 0.42, s * 0.17); ell(s * 0.26, -s * 0.66, s * 0.16, s * 0.17);
+      ctx.fillStyle = C.light; ell(0, -s * 0.52, s * 0.28, s * 0.05);
+      if (d.fawn) { ctx.fillStyle = C.white; for (let q = 0; q < 6; q++) ell(-s * 0.25 + q * s * 0.09, -s * (0.68 + (q % 2) * 0.05), s * 0.018, s * 0.018); }
+      ctx.fillStyle = C.white; ell(-s * 0.39, -s * 0.66, s * 0.06, s * 0.09);
+      ctx.fillStyle = C.dark; ell(-s * 0.44, -s * 0.72, s * 0.03, s * 0.07, -0.6 - d.flick * 0.8);
+      leg(0.3, 0, C.body); leg(-0.24, Math.PI, C.body);
+      const h = d.head, bob = d.state === 'graze' ? Math.sin(t * 3 + d.ph) * s * 0.015 : 0;
+      const hx = lerp(s * 0.6, s * 0.5, h), hy = lerp(-s * 0.16, -s * 1.08, h) + bob;
+      ctx.strokeStyle = C.body; ctx.lineWidth = s * 0.13;
+      ctx.beginPath(); ctx.moveTo(s * 0.26, -s * 0.7); ctx.quadraticCurveTo(lerp(s * 0.45, s * 0.36, h), lerp(-s * 0.6, -s * 0.95, h), hx, hy); ctx.stroke();
+      const co = Math.cos(lerp(1.25, 0.45, h)), si = Math.sin(lerp(1.25, 0.45, h));
+      ctx.transform(co, si, -si, co, hx, hy);
+      ctx.fillStyle = C.body; ell(s * 0.06, 0, s * 0.11, s * 0.055);
+      ell(-s * 0.04, -s * 0.07, s * 0.025, s * 0.065, -0.5); ell(-s * 0.07, -s * 0.05, s * 0.025, s * 0.06, -0.9);
+      ctx.fillStyle = C.dark; ell(s * 0.16, 0, s * 0.03, s * 0.03); ell(s * 0.03, -s * 0.015, s * 0.012, s * 0.012);
+    }
+  }
+
+  // ───────────────────────── rain ─────────────────────────
+  function drawRain(dt) {
+    const R = S.rain;
+    if (!R) return;
+    const drift = (S.windBias + windAt(W / 2) * 0.5) * 60 * S.k;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = R.col; ctx.lineWidth = 0.8 * S.k; ctx.globalAlpha = 0.32;
+    ctx.beginPath();
+    for (const d of R.drops) {
+      d.y += d.sp * dt; d.x += drift * dt;
+      if (d.y > H + d.len) { d.y = -d.len - Math.random() * 40; d.x = Math.random() * (W + 200) - 100; }
+      if (d.x > W + 100) d.x -= W + 200; else if (d.x < -100) d.x += W + 200;
+      const l = Math.hypot(drift, d.sp) || 1;
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - drift / l * d.len, d.y - d.sp / l * d.len);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // ───────────────────────── sound ─────────────────────────
+  // Everything is synthesised live: filtered noise for wind, water and rain; little sweeps for birdsong;
+  // a gated tone for crickets / cicadas; soft low tones for an owl.
+  const Sound = (() => {
+    let ac = null, master = null, on = false, noiseBuf = null, birdTimer = 1, birdBus = null;
+    const ch = {};
+    const set = (param, v, tc = 0.8) => param.setTargetAtTime(v, ac.currentTime, tc);
+    function noiseSrc() {
+      const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, Math.random() * 2); return s;
+    }
+    function filt(type, f, q = 0.7) { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; }
+    function chain(src, nodes) {
+      let n = src;
+      for (const x of nodes) { n.connect(x); n = x; }
+      const g = ac.createGain(); g.gain.value = 0; n.connect(g); g.connect(master); return g;
+    }
+    function init() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ac = new AC();
+      master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < d.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
+        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11;
+      }
+      ch.windF = filt('lowpass', 500);
+      ch.wind = chain(noiseSrc(), [ch.windF, filt('bandpass', 350, 0.4)]);
+      ch.water = chain(noiseSrc(), [filt('highpass', 300), filt('bandpass', 1400, 0.6)]);
+      ch.fall = chain(noiseSrc(), [filt('lowpass', 2500), filt('bandpass', 700, 0.3)]);
+      ch.rain = chain(noiseSrc(), [filt('highpass', 1800), filt('lowpass', 9000)]);
+      // insects: a high tone chopped by a fast pulse, gated by a slower chirp rhythm
+      ch.bugOsc = ac.createOscillator(); ch.bugOsc.frequency.value = 4400;
+      const chop = ac.createGain(); chop.gain.value = 0;
+      ch.bugFast = ac.createOscillator(); ch.bugFast.type = 'square'; ch.bugFast.frequency.value = 28;
+      ch.bugFast.connect(chop.gain);
+      const gate = ac.createGain(); gate.gain.value = 0;
+      ch.bugSlow = ac.createOscillator(); ch.bugSlow.type = 'square'; ch.bugSlow.frequency.value = 1.4;
+      const half = ac.createGain(); half.gain.value = 0.5; ch.bugSlow.connect(half); half.connect(gate.gain);
+      if (ac.createConstantSource) { const c = ac.createConstantSource(); c.offset.value = 0.5; c.connect(gate.gain); c.start(); }
+      ch.bugOsc.connect(chop); chop.connect(gate);
+      ch.bugs = ac.createGain(); ch.bugs.gain.value = 0; gate.connect(ch.bugs); ch.bugs.connect(master);
+      ch.bugOsc.start(); ch.bugFast.start(); ch.bugSlow.start();
+      birdBus = ac.createGain(); birdBus.gain.value = 1; birdBus.connect(master);
+      return true;
+    }
+    function voice(dest, pan) {
+      if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(dest); return p; }
+      return dest;
+    }
+    function chirp(t0, base, vol) {
+      const out = voice(birdBus, Math.random() * 1.6 - 0.8), n = 2 + ((Math.random() * 5) | 0);
+      for (let i = 0; i < n; i++) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        const st = t0 + i * (0.07 + Math.random() * 0.08), dur = 0.05 + Math.random() * 0.09, f = base * (0.8 + Math.random() * 0.5);
+        o.frequency.setValueAtTime(f, st); o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.5 : 0.7), st + dur);
+        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(vol, st + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, st + dur);
+        o.connect(g); g.connect(out); o.start(st); o.stop(st + dur + 0.03);
+      }
+    }
+    function owl(t0) {
+      const out = voice(birdBus, Math.random() * 1.2 - 0.6);
+      [[0, 0.35], [0.55, 0.22], [0.85, 0.5]].forEach(([dt, dur]) => {
+        const o = ac.createOscillator(), g = ac.createGain(), st = t0 + dt;
+        o.frequency.setValueAtTime(390, st); o.frequency.linearRampToValueAtTime(360, st + dur);
+        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.05, st + 0.06); g.gain.linearRampToValueAtTime(0, st + dur);
+        o.connect(g); g.connect(out); o.start(st); o.stop(st + dur + 0.05);
+      });
+    }
+    function update(scene, dt, windLevel) {
+      if (!on || !ac) return;
+      const T = scene.T.name, night = T === 'night' || T === 'dusk', day = !night;
+      set(ch.wind.gain, 0.1 + windLevel * 0.12);
+      set(ch.windF.frequency, 300 + windLevel * 600, 0.4);
+      set(ch.water.gain, scene.river ? 0.07 : scene.lake ? 0.012 : 0);
+      set(ch.fall.gain, scene.waterfall ? 0.035 : 0);
+      set(ch.rain.gain, scene.rain ? 0.1 : 0);
+      const jungleDay = scene.jungle && day;
+      set(ch.bugs.gain, night ? 0.012 : jungleDay ? 0.006 : 0);
+      set(ch.bugOsc.frequency, jungleDay ? 6200 : 4400, 0.2);
+      set(ch.bugSlow.frequency, jungleDay ? 0.35 : 1.4, 0.2);
+      birdTimer -= dt;
+      if (birdTimer <= 0) {
+        const now = ac.currentTime;
+        if (day && !scene.rain) { chirp(now + 0.05, 2400 + Math.random() * 2200, scene.jungle ? 0.05 : 0.04); birdTimer = (scene.jungle ? 0.4 : 0.8) + Math.random() * 2.5; }
+        else if (T === 'night' && Math.random() < 0.35) { owl(now + 0.05); birdTimer = 8 + Math.random() * 12; }
+        else birdTimer = 3 + Math.random() * 6;
+      }
+    }
+    function setOn(v) {
+      if (v && !ac && !init()) return false;
+      on = v;
+      if (!ac) return on;
+      if (on) ac.resume();
+      set(master.gain, on ? 0.9 : 0, 0.4);
+      return on;
+    }
+    return { update, setOn, isOn: () => on };
+  })();
+
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1878,6 +2256,8 @@
     drawFlocks(t, 'far');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(S.far.c, 0, 0);
+    drawWaterfall(t);
+    if (S.rainbow) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(S.rainbow.c, 0, 0); }
     drawGlints(0, t);
     drawFlocks(t, 'mid');
 
@@ -1887,6 +2267,7 @@
       drawGlints(L.i, t);
       drawGrass(L, L.blades, t);
       drawSeeds(L, t);
+      if (L.i === 2 && S.deer.length) { updateDeer(t, dt); drawDeer(t); }
       drawLayerFlowers(L, t);
       drawGrass(L, L.front, t);
     }
@@ -1896,6 +2277,8 @@
     updateButterflies(t, dt);
     drawButterflies();
     drawParticles(t, dt);
+    drawRain(dt);
+    Sound.update(S, dt, Math.abs(windAt(W / 2)));
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(S.over.c, 0, 0);
@@ -1922,7 +2305,7 @@
   // ───────────────────────── controls ─────────────────────────
   let hintTimer = 0;
   function showHint(ms = 3500) {
-    hintText.textContent = `${S.label} · click for a new valley · S to save · seed ${seed}`;
+    hintText.textContent = `${S.label} · click for a new valley · S to save · M for sound · seed ${seed}`;
     hint.classList.add('show');
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => hint.classList.remove('show'), ms);
@@ -1961,9 +2344,31 @@
   let rt = 0;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { resize(); }, 250); });
   canvas.addEventListener('click', newValley);
+  const soundBtn = document.getElementById('sound');
+  function setSound(v) {
+    const on = Sound.setOn(v);
+    soundBtn.classList.toggle('on', on);
+    soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    soundBtn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
+    try { localStorage.setItem('valley-sound', on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
+  }
+  soundBtn.addEventListener('click', (e) => { e.stopPropagation(); setSound(!Sound.isOn()); });
+  // browsers only allow sound after a click or key press, so a remembered "on" waits for the first one
+  let wantSound = false;
+  try { wantSound = localStorage.getItem('valley-sound') === 'on'; } catch (e) { /* storage unavailable */ }
+  if (wantSound) {
+    const go = (e) => {
+      window.removeEventListener('pointerdown', go, true); window.removeEventListener('keydown', go, true);
+      if (e.target === soundBtn || e.key === 'm' || e.key === 'M') return;
+      setSound(true);
+    };
+    window.addEventListener('pointerdown', go, true); window.addEventListener('keydown', go, true);
+  }
   window.addEventListener('keydown', (e) => {
+    if (e.target === soundBtn && (e.code === 'Space' || e.key === 'Enter')) return;
     if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); newValley(); }
     else if (e.key === 's' || e.key === 'S') save();
+    else if (e.key === 'm' || e.key === 'M') setSound(!Sound.isOn());
   });
   window.addEventListener('mousemove', () => { if (!hint.classList.contains('show')) showHint(2000); });
 })();
