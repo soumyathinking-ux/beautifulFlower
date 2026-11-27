@@ -21,6 +21,14 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
 - **Flowers:** 4–7 species per valley, drawn from daisies, cosmos, poppies, roses, star clusters, coneflowers, tulips, bellflowers, lupine/lavender spikes and allium globes. Their colours come from one palette per scene (wild, analogous, pastel, warm, cool or complementary). The flowers grow in natural drifts and patches, get bigger as they get closer, and fade into the haze further away.
 - **Life:** wind gusts that roll across the meadow, drifting pollen and petals by day, and fireflies at dusk and night.
 
+## How it looks realistic
+
+- The sky, clouds, mountains and hillsides are shaded pixel by pixel when a valley is generated. The sun gets a soft haze around it, clouds are lit from the sun's side, and slopes facing the sun are lighter.
+- The hills have dry and lush patches, shadows from passing clouds, grass texture, and haze that thickens with distance. Peaks can have snow.
+- Petals are irregular, with colour that changes from base to tip and with veins. Flowers are lit from the sun's side, and petals glow when the sun is low behind them.
+- Grass blades catch the light at their tips, and wild grasses with seed heads sway among the flowers.
+- Finishing touches: a glow around the sun, sun rays, a vignette, a colour tint matched to the time of day, and fine film grain.
+
 ## Files
 
 - `index.html`: the page
