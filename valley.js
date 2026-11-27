@@ -141,6 +141,116 @@
       particles: ['fireflies'] },
   ];
 
+  // ───────────────────────── landscapes ─────────────────────────
+  // trees: trees per px of width on layers 0-2 · patch: higher = more clearings between woods
+  // crest: higher = woods hug the hill tops · fronds: big foreground leaves framing the view
+  const BIOMES = {
+    meadow: { key: 'meadow', name: 'meadow valley', river: 0.65, trees: [1 / 45, 1 / 110, 1 / 420], patch: 0.55, crest: 1.6,
+      kinds: ['broad', 'broad', 'conifer', 'bush'], fronds: null, mist: 1, mountains: 0.8 },
+    forest: { key: 'forest', name: 'forest valley', river: 0.7, trees: [1 / 4, 1 / 9, 1 / 80], patch: 0.4, crest: 2.2,
+      kinds: ['conifer', 'conifer', 'broad', 'bush'], fronds: [1, 2], mist: 1.15, mountains: 0.85 },
+    jungle: { key: 'jungle', name: 'jungle valley', river: 0.8, trees: [1 / 3, 1 / 6, 1 / 45], patch: 0.3, crest: 1.4,
+      kinds: ['canopy', 'broad', 'palm', 'bush', 'palm'], fronds: [2, 4], mist: 1.3, mountains: 0.95 },
+  };
+
+  // Leafy crown: dark rim, mid tone, then sun-side highlights, like light falling on clumps of leaves.
+  function crownBlobs(g, cx, cy, rx, ry, n, c, r, side, detail) {
+    const blobs = [];
+    for (let i = 0; i < n; i++) {
+      const a = r.range(0, TAU), d = Math.sqrt(r());
+      blobs.push([cx + Math.cos(a) * rx * d * 0.75, cy + Math.sin(a) * ry * d * 0.7, Math.min(rx, ry * 1.6) * r.range(0.32, 0.55)]);
+    }
+    blobs.sort((p, q) => q[1] - p[1]);
+    g.fillStyle = c.leafD;
+    for (const [bx, by, br] of blobs) { g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); }
+    g.fillStyle = c.leafM;
+    for (const [bx, by, br] of blobs) { g.beginPath(); g.arc(bx + side * br * 0.18, by - br * 0.22, br * 0.78, 0, TAU); g.fill(); }
+    g.fillStyle = c.leafL;
+    for (const [bx, by, br] of blobs) { g.beginPath(); g.arc(bx + side * br * 0.4, by - br * 0.42, br * 0.4, 0, TAU); g.fill(); }
+    if (detail) {
+      for (let i = 0; i < n * 6; i++) {
+        const [bx, by, br] = blobs[(r() * blobs.length) | 0], a = r.range(0, TAU), d = br * Math.sqrt(r());
+        g.fillStyle = r.chance(0.5) ? c.leafD : c.leafL;
+        g.beginPath(); g.arc(bx + Math.cos(a) * d, by + Math.sin(a) * d, br * 0.08, 0, TAU); g.fill();
+      }
+    }
+  }
+
+  const TREES = {
+    conifer(g, x, y, h, c, r, side) {
+      const w = h * r.range(0.2, 0.3);
+      g.fillStyle = c.trunk; g.fillRect(x - h * 0.02, y - h * 0.14, h * 0.04, h * 0.15);
+      const tiers = r.int(6, 9);
+      for (let t = 0; t < tiers; t++) {
+        const f = t / tiers, ty = y - h * 0.1 - f * h * 0.82, tw = w * (1 - f * 0.85) * r.range(0.9, 1.1), th = h * 0.22;
+        g.fillStyle = c.leafD;
+        g.beginPath(); g.moveTo(x - tw, ty + th * 0.05);
+        g.quadraticCurveTo(x - tw * 0.4, ty - th * 0.25, x, ty - th);
+        g.quadraticCurveTo(x + tw * 0.4, ty - th * 0.25, x + tw, ty + th * 0.05);
+        g.quadraticCurveTo(x, ty - th * 0.12, x - tw, ty + th * 0.05); g.fill();
+        g.fillStyle = c.leafM;
+        g.beginPath(); g.moveTo(x, ty - th);
+        g.quadraticCurveTo(x + side * tw * 0.4, ty - th * 0.25, x + side * tw, ty + th * 0.05);
+        g.quadraticCurveTo(x + side * tw * 0.5, ty - th * 0.06, x + side * tw * 0.08, ty - th * 0.1); g.closePath(); g.fill();
+        if (h > 18) {
+          g.strokeStyle = c.leafL; g.lineWidth = Math.max(0.5, h * 0.008);
+          g.beginPath(); g.moveTo(x + side * tw * 0.15, ty - th * 0.75); g.quadraticCurveTo(x + side * tw * 0.45, ty - th * 0.2, x + side * tw * 0.9, ty); g.stroke();
+        }
+      }
+    },
+    broad(g, x, y, h, c, r, side) {
+      g.fillStyle = c.trunk;
+      g.beginPath(); g.moveTo(x - h * 0.035, y); g.lineTo(x - h * 0.016, y - h * 0.52); g.lineTo(x + h * 0.016, y - h * 0.52); g.lineTo(x + h * 0.035, y); g.fill();
+      if (h > 25) {
+        g.strokeStyle = c.trunk; g.lineWidth = h * 0.012;
+        for (let b = 0; b < 3; b++) { const s = b % 2 ? 1 : -1; g.beginPath(); g.moveTo(x, y - h * (0.3 + b * 0.08)); g.lineTo(x + s * h * 0.12, y - h * (0.48 + b * 0.06)); g.stroke(); }
+      }
+      crownBlobs(g, x + r.range(-0.05, 0.05) * h, y - h * 0.64, h * 0.36, h * 0.3, h > 25 ? 15 : 8, c, r, side, h > 40);
+    },
+    bush(g, x, y, h, c, r, side) {
+      crownBlobs(g, x, y - h * 0.2, h * 0.34, h * 0.2, 7, c, r, side, false);
+    },
+    canopy(g, x, y, h, c, r, side) {
+      const lean = r.range(-0.08, 0.08) * h, tx = x + lean, ty = y - h * 0.8;
+      g.strokeStyle = h > 20 ? c.bark : c.trunk; g.lineWidth = Math.max(0.8, h * 0.03); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * 0.2, y - h * 0.45, tx, ty); g.stroke();
+      if (h > 25) {
+        g.lineWidth = h * 0.012;
+        for (let b = 0; b < 4; b++) { const s = b % 2 ? 1 : -1; g.beginPath(); g.moveTo(tx, ty + h * 0.02); g.quadraticCurveTo(tx + s * h * 0.15, ty - h * 0.02, tx + s * h * r.range(0.22, 0.34), ty - h * 0.06); g.stroke(); }
+      }
+      crownBlobs(g, tx, ty - h * 0.06, h * 0.46, h * 0.2, h > 25 ? 18 : 9, c, r, side, h > 40);
+      if (h > 30) {
+        g.strokeStyle = c.leafD; g.lineWidth = Math.max(0.5, h * 0.006);
+        for (let v = 0; v < 5; v++) { const vx = tx + r.range(-0.35, 0.35) * h; g.beginPath(); g.moveTo(vx, ty); g.quadraticCurveTo(vx + r.range(-3, 3), ty + h * 0.15, vx + r.range(-4, 4), ty + h * r.range(0.15, 0.35)); g.stroke(); }
+      }
+    },
+    palm(g, x, y, h, c, r, side) {
+      const lean = r.range(-0.25, 0.25) * h, tx = x + lean, ty = y - h * 0.88;
+      g.strokeStyle = c.bark; g.lineWidth = Math.max(0.8, h * 0.028); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * 0.15, y - h * 0.5, tx, ty); g.stroke();
+      const nf = r.int(7, 10), fl = h * r.range(0.32, 0.42);
+      for (let q = 0; q < nf; q++) {
+        const th = -Math.PI + (q + r.range(-0.3, 0.3)) / (nf - 1) * Math.PI;
+        const ex = tx + Math.cos(th) * fl, ey = ty + Math.sin(th) * fl * 0.45 + fl * 0.45;
+        const cx = tx + Math.cos(th) * fl * 0.55, cy = ty - fl * 0.28 + Math.sin(th) * fl * 0.2;
+        const lit = Math.cos(th) * side > 0;
+        g.strokeStyle = lit ? c.leafM : c.leafD; g.lineWidth = Math.max(0.6, h * (h > 25 ? 0.008 : 0.02));
+        g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
+        if (h > 25) {
+          g.strokeStyle = lit ? c.leafL : c.leafM; g.lineWidth = Math.max(0.5, h * 0.006);
+          g.beginPath();
+          for (let u = 0.15; u < 1; u += 0.08) {
+            const iu = 1 - u, px = iu * iu * tx + 2 * iu * u * cx + u * u * ex, py = iu * iu * ty + 2 * iu * u * cy + u * u * ey;
+            const L = fl * 0.2 * (1 - u * 0.6);
+            g.moveTo(px, py); g.lineTo(px - L * 0.4, py + L);
+            g.moveTo(px, py); g.lineTo(px + L * 0.4, py + L);
+          }
+          g.stroke();
+        }
+      }
+    },
+  };
+
   // ───────────────────────── flower painters ─────────────────────────
   // Every painter draws in design units around the stem tip (0,0), radius DR.
   // c.f(dh, ds, dl, a) gives a lit petal colour, c.cf(dl, a) a centre colour.
@@ -517,9 +627,11 @@
 
     const horizonY = H * R.range(0.38, 0.5);
     const gap = H - horizonY;
-    const grassHue = R.range(78, 118);
-    const grassSat = R.range(30, 50);
-    const dryness = R.range(0.1, 0.6);
+    const BIOME = R.weighted([[BIOMES.meadow, 1.1], [BIOMES.forest, 1], [BIOMES.jungle, 0.85]]);
+    const jungle = BIOME.key === 'jungle';
+    const grassHue = jungle ? R.range(100, 128) : R.range(78, 118);
+    const grassSat = jungle ? R.range(44, 58) : R.range(30, 50);
+    const dryness = jungle ? R.range(0, 0.12) : R.range(0.1, 0.6);
     const windDir = R.chance(0.65) ? 1 : -1;
     const windBias = windDir * R.range(0.2, 0.45);
 
@@ -536,19 +648,20 @@
     const lightX = sun ? sun.x : W * 0.5;
     const sideAt = (x) => (sun ? clamp((lightX - x) / (W * 0.55), -1, 1) : 0);
     const lowSun = sun && !sun.moon ? 1 - smooth(0.05, 0.4, (horizonY - sun.y) / horizonY) : 0.3;
+    const skyStops = T.sky.map(([p, col]) => [p, hex(col)]);
+    const skyColAt = (f) => {
+      if (f <= skyStops[0][0]) return skyStops[0][1];
+      for (let i = 1; i < skyStops.length; i++) {
+        if (f <= skyStops[i][0]) return mixc(skyStops[i - 1][1], skyStops[i][1], (f - skyStops[i - 1][0]) / (skyStops[i][0] - skyStops[i - 1][0]));
+      }
+      return skyStops[skyStops.length - 1][1];
+    };
 
     // ── Sky (per pixel, half resolution)
     const sky = layerCanvas();
     {
-      const stops = T.sky.map(([p, col]) => [p, hex(col)]);
       const skyH = horizonY + gap * 0.3;
-      const colAt = (f) => {
-        if (f <= stops[0][0]) return stops[0][1];
-        for (let i = 1; i < stops.length; i++) {
-          if (f <= stops[i][0]) return mixc(stops[i - 1][1], stops[i][1], (f - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
-        }
-        return stops[stops.length - 1][1];
-      };
+      const colAt = skyColAt;
       const sc = 2, bw = Math.ceil(W / sc), bh = Math.ceil(skyH / sc);
       const B = pixelBuffer(bw, bh), d = B.d;
       const halo = T.halo * (sun && sun.moon ? 0.5 : 1);
@@ -668,6 +781,53 @@
       L.freq * R.range(0.8, 1.3), R.range(-1, 1) * gap * 0.12, W * (0.5 + R.range(-0.28, 0.28)),
     ));
 
+    // ── River: winds from the haze at the horizon down to the foreground
+    let river = null;
+    if (R.chance(BIOME.river)) {
+      const rows = Math.ceil(H) + 2, rx = new Float32Array(rows), rw = new Float32Array(rows);
+      const wm = R.range(0.75, 1.3), fr = R.range(10, 16), ph = R.range(0, TAU);
+      // anchor points: the lowest gap in each hill line, then out of the bottom of the screen
+      const anchors = [];
+      for (let i = 0; i < 4; i++) {
+        let bx = W / 2, by = -Infinity;
+        for (let c = 0; c < cols; c++) {
+          const x = c * STEP;
+          if (x < W * 0.12 || x > W * 0.88) continue;
+          if (ridges[i][c] > by) { by = ridges[i][c]; bx = x; }
+        }
+        anchors.push([bx, by - 2]);
+      }
+      anchors.unshift([anchors[0][0] + R.range(-0.05, 0.05) * W, horizonY]);
+      anchors.push([clamp(anchors[4][0] + R.range(-0.3, 0.3) * W, W * 0.15, W * 0.85), H + 2]);
+      for (let a = 1; a < anchors.length; a++) if (anchors[a][1] <= anchors[a - 1][1] + 2) anchors[a][1] = anchors[a - 1][1] + 2;
+      for (let y = 0; y < rows; y++) {
+        let a = 0;
+        while (a < anchors.length - 2 && y > anchors[a + 1][1]) a++;
+        const [x0, y0] = anchors[a], [x1, y1] = anchors[a + 1];
+        const u = clamp((y - y0) / (y1 - y0), 0, 1), e = (1 - Math.cos(u * Math.PI)) / 2;
+        const z = clamp((y - horizonY) / gap, 0, 1.1);
+        rx[y] = lerp(x0, x1, e) + Math.sin(u * Math.PI) * Math.sin(y / gap * fr + ph) * W * 0.03 * z;
+        rw[y] = y < horizonY ? 0 : Math.min(W, span) * wm * (0.004 + 0.14 * Math.pow(z, 1.8));
+      }
+      river = { rx, rw, at: (y) => clamp(y | 0, 0, rows - 1) };
+    }
+    const inRiver = (x, y, m = 0) => {
+      if (!river || y <= horizonY) return false;
+      const j = river.at(y);
+      return Math.abs(x - river.rx[j]) < river.rw[j] / 2 + m;
+    };
+    const deepW = shade(hsl(jungle ? 168 : 198, 32, 13));
+    // how much of each hill layer is wooded (0 = none); woods appear as canopy texture on the hillside
+    const FOREST = { meadow: [0.35, 0.25, 0.12, 0], forest: [1, 0.95, 0.55, 0], jungle: [1, 1, 0.75, 0] }[BIOME.key];
+    const forestAt = (i, x, y) => {
+      if (!FOREST[i]) return 0;
+      const th = lerp(0.75, BIOME.patch, FOREST[i]);
+      return smooth(th, th + 0.07, N.fbm2(x * 0.0035 / k + 300 + i * 50, y * 0.014 / k, 3));
+    };
+    const canD = hsl(grassHue + (BIOME.key === 'forest' ? 30 : 16), grassSat + 6, 11);
+    const canL = hsl(grassHue + (BIOME.key === 'forest' ? 18 : 2), grassSat + 12, jungle ? 31 : 28);
+    const bankC = hsl(32, 22, jungle ? 18 : 24);
+
     // ── Species
     const pal = makePalette(R);
     const typeNames = Object.keys(TYPES);
@@ -761,12 +921,39 @@
       for (let yy = 0; yy < bh; yy++) {
         const y = top + yy;
         let prevU = N.fbm2(-1 * 0.006 / k, y * 0.024 / k, 2);
+        let rcx = 0, rhw = -1, bankW = 1, rz = 0, wr = 0, wg = 0, wb = 0;
+        if (river && y > horizonY) {
+          const j = river.at(y);
+          rcx = river.rx[j]; rhw = river.rw[j] / 2; bankW = rhw * 0.3 + 1.2 * k;
+          rz = clamp((y - horizonY) / gap, 0, 1);
+          const refl = skyColAt(lerp(1.0, 0.3, Math.pow(rz, 0.8))), mt = 0.06 + 0.3 * rz;
+          wr = lerp(refl[0], deepW[0], mt); wg = lerp(refl[1], deepW[1], mt); wb = lerp(refl[2], deepW[2], mt);
+        }
         for (let x = 0; x < bw; x++) {
           const o = (yy * bw + x) * 4, ry = ridgeCol[x];
           const u = N.fbm2(x * 0.006 / k, y * 0.024 / k, 2), du = u - prevU; prevU = u;
           if (y < ry - 1 || y > lowCol[x]) { d[o + 3] = 0; continue; }
           const a = clamp(y - ry + 1, 0, 1), dep = y - ry;
+          let bankT = 0;
           const side = sideAt(x);
+          if (rhw >= 0) {
+            const dxr = Math.abs(x - rcx);
+            if (dxr < rhw) {
+              const edge = smooth(rhw * 0.55, rhw, dxr);
+              const m = (1 + (N.n2(x * 0.02 / k, y * 0.5 / k) - 0.5) * 0.07 + (N.n2(x * 0.006 / k, y * 0.04 / k) - 0.5) * 0.06) * (1 - edge * 0.4);
+              let r = wr * m, g2 = wg * m, b = wb * m;
+              if (sun) {
+                const gl = Math.exp(-Math.abs(x - sun.x) / (W * 0.025 * (1 + rz * 4))) * T.halo * (sun.moon ? 0.45 : 0.85)
+                  * smooth(0.35, 0.75, N.n2(x * 0.2 / k, y * 1.3 / k));
+                r += (sun.col[0] - r) * gl; g2 += (sun.col[1] - g2) * gl; b += (sun.col[2] - b) * gl;
+              }
+              const fz = fogBase * 0.5;
+              d[o] = lerp(r, fog[0], fz); d[o + 1] = lerp(g2, fog[1], fz); d[o + 2] = lerp(b, fog[2], fz);
+              d[o + 3] = 255 * a;
+              continue;
+            }
+            bankT = Math.pow(clamp(1 - (dxr - rhw) / bankW, 0, 1), 1.3) * 0.85;
+          }
           const facing = slopeCol[x] * Math.exp(-dep / (40 * k)) * 1.4 + du * 55;
           const crest = Math.exp(-dep / (5 * k)) * T.rim * (0.25 + lowSun * 0.35);
           let lf = 1 + clamp(facing * side, -0.6, 0.6) * 0.45 * T.dir + crest;
@@ -777,6 +964,14 @@
           let r = lerp(lerp(lush[0], dry[0], dryT), deep[0], deepT);
           let g2 = lerp(lerp(lush[1], dry[1], dryT), deep[1], deepT);
           let b = lerp(lerp(lush[2], dry[2], dryT), deep[2], deepT);
+          if (bankT > 0) { r = lerp(r, bankC[0], bankT); g2 = lerp(g2, bankC[1], bankT); b = lerp(b, bankC[2], bankT); }
+          if (i < 3 && FOREST[i]) {
+            const fm = forestAt(i, x, y);
+            if (fm > 0.001) {
+              const cl = 0.15 + 0.25 * N.fbm2(x * 0.02 / k, y * 0.05 / k, 2);
+              r = lerp(r, lerp(canD[0], canL[0], cl), fm); g2 = lerp(g2, lerp(canD[1], canL[1], cl), fm); b = lerp(b, lerp(canD[2], canL[2], cl), fm);
+            }
+          }
           // cloud shadows drifting over the land
           const cs = smooth(0.56, 0.68, N.fbm2(x * 0.0014 / k + csOff, y * 0.0055 / k, 2)) * 0.3 * daylight;
           lf *= 1 - cs;
@@ -806,6 +1001,7 @@
           const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H;
           if (lo <= ry) continue;
           const y = lerp(ry, lo, P()), len = (1.2 + (y - top) / gap * 6) * k * (0.6 + i * 0.4);
+          if (inRiver(x, y) || forestAt(i, x, y) > 0.5) continue;
           g.moveTo(x, y); g.lineTo(x + P.range(-0.4, 0.4) * len, y - len);
         }
         g.stroke();
@@ -819,6 +1015,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 3 : H;
         if (lo <= ry) continue;
         const y = lerp(ry + 1, lo, P());
+        if (inRiver(x, y, 1) || forestAt(i, x, y) > 0.4) continue;
         const dn = N.fbm2(x * 0.004 / k + 50, y * 0.015 / k, 2);
         if (P() > smooth(0.35, 0.65, dn) * 0.9 + 0.04) continue;
         const depthScale = 0.6 + 0.6 * clamp((y - ry) / (gap * 0.25), 0, 1);
@@ -829,6 +1026,95 @@
       g.globalAlpha = 1;
     };
 
+    // ── Trees, baked into the hill layers
+    const treeCols = (fogAmt, dh) => {
+      const hb = grassHue + (jungle ? 8 : 12) + dh, sb = grassSat + (jungle ? 10 : 2);
+      return {
+        leafD: css(shade(hsl(hb + 8, sb, 11), fogAmt)),
+        leafM: css(shade(hsl(hb, sb + 4, 21), fogAmt)),
+        leafL: css(mixc(shade(hsl(hb - 12, sb + 6, 35), fogAmt), light, 0.08 * T.dir), 0.92),
+        trunk: css(shade(hsl(24, 22, 15), fogAmt)),
+        bark: css(shade(hsl(30, 10, 44), fogAmt)),
+      };
+    };
+    const TREE_H = [[5, 12], [12, 30], [30, 85]];
+    const plantTrees = (g, i) => {
+      const dens = BIOME.trees[i];
+      if (!dens) return;
+      const ys = ridges[i], lower = i < 3 ? ridges[i + 1] : null, top = minOf(ys), bottom = lower ? maxOf(lower) : H;
+      const n = Math.round(W * dens), list = [];
+      for (let q = 0; q < n * 8 && list.length < n; q++) {
+        const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H, band = lo - ry;
+        if (band <= 2) continue;
+        const y = ry + band * Math.pow(P(), BIOME.crest) * 0.9;
+        const fmT = forestAt(i, x, y);
+        if ((fmT < 0.2 || fmT > 0.75) && !P.chance(0.04)) continue;
+        const t = clamp((y - top) / (bottom - top), 0, 1);
+        const kind = P.pick(BIOME.kinds);
+        const h = lerp(TREE_H[i][0], TREE_H[i][1], t) * k * P.range(0.7, 1.3) * (kind === 'canopy' ? 1.35 : kind === 'bush' ? 0.4 : 1);
+        if (inRiver(x, y, h * 0.25)) continue;
+        list.push({ x, y, h, kind, t });
+      }
+      list.sort((a, b) => a.y - b.y);
+      for (const tr of list) {
+        const fz = clamp(LAYERS[i].fog + (1 - tr.t) * 0.1, 0, 0.9), side = sideAt(tr.x) >= 0 ? 1 : -1;
+        const c = treeCols(fz, tr.kind === 'conifer' ? 22 : P.range(-6, 6));
+        g.fillStyle = `rgba(0,0,0,${0.22 * (1 - fz) * daylight})`;
+        g.beginPath(); g.ellipse(tr.x - side * tr.h * 0.18, tr.y + tr.h * 0.01, tr.h * 0.28, tr.h * 0.045, 0, 0, TAU); g.fill();
+        TREES[tr.kind](g, tr.x, tr.y, tr.h, c, P, side);
+      }
+    };
+
+    // Dense woodland: thousands of small crowns packed back to front
+    const woods = (g, i) => {
+      if (!FOREST[i]) return;
+      const ys = ridges[i], lower = i < 3 ? ridges[i + 1] : null, top = minOf(ys), bottom = lower ? maxOf(lower) : H;
+      const cs = [3.2, 6.5, 13][i] * k;
+      let area = 0;
+      for (let c = 0; c < cols; c++) area += Math.max(0, (lower ? lower[c] + 4 : H) - ys[c]) * STEP;
+      const cnt = Math.min(16000, area / (cs * cs * 1.3));
+      const pts = [];
+      for (let q = 0; q < cnt; q++) {
+        const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H;
+        if (lo <= ry) continue;
+        const y = lerp(ry + cs * 0.3, lo, P());
+        const fm = forestAt(i, x, y);
+        if (fm < 0.35 || P() > fm || inRiver(x, y, cs)) continue;
+        pts.push([x, y]);
+      }
+      pts.sort((a, b) => a[1] - b[1]);
+      const fz = LAYERS[i].fog;
+      const sets = [0, 1, 2, 3].map((q) => {
+        const hb = grassHue + (jungle ? 6 : 12) + (q - 1.5) * 7, sb = grassSat + (jungle ? 12 : 4);
+        return [css(shade(hsl(hb + 8, sb, 10), fz)), css(shade(hsl(hb, sb + 4, 19 + q * 2), fz)), css(mixc(shade(hsl(hb - 12, sb + 6, 31 + q * 2), fz), light, 0.08 * T.dir))];
+      });
+      const conSets = [0, 1].map((q) => {
+        const hb = grassHue + 32 + q * 8, sb = grassSat;
+        return [css(shade(hsl(hb, sb, 9), fz)), css(shade(hsl(hb - 6, sb + 4, 18 + q * 3), fz)), css(mixc(shade(hsl(hb - 14, sb + 6, 28), fz), light, 0.08 * T.dir))];
+      });
+      const coniferShare = BIOME.key === 'forest' ? 0.65 : BIOME.key === 'meadow' ? 0.3 : 0;
+      for (const [x, y] of pts) {
+        const t = clamp((y - top) / (bottom - top), 0, 1), r = cs * P.range(0.7, 1.3) * (0.75 + 0.5 * t);
+        const side = sideAt(x) >= 0 ? 1 : -1;
+        if (P() < coniferShare) {
+          const c = P.pick(conSets), h = r * P.range(2.6, 3.6);
+          g.fillStyle = c[0]; g.beginPath(); g.moveTo(x - r * 0.75, y); g.lineTo(x, y - h); g.lineTo(x + r * 0.75, y); g.fill();
+          g.fillStyle = c[1]; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + side * r * 0.7, y - r * 0.1); g.lineTo(x + side * r * 0.1, y - r * 0.2); g.fill();
+          if (i > 0) { g.fillStyle = c[2]; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + side * r * 0.35, y - h * 0.45); g.lineTo(x + side * r * 0.08, y - h * 0.5); g.fill(); }
+        } else {
+          const c = P.pick(sets), cy = y - r * 0.8;
+          if (i === 2) {
+            // near woods: irregular leafy clumps instead of single round crowns
+            crownBlobs(g, x, cy - r * 0.2, r * 1.25, r * 0.85, P.int(4, 7), { leafD: c[0], leafM: c[1], leafL: c[2] }, P, side, true);
+            continue;
+          }
+          g.fillStyle = c[0]; g.beginPath(); g.arc(x, cy, r, 0, TAU); g.fill();
+          g.fillStyle = c[1]; g.beginPath(); g.arc(x + side * r * 0.15, cy - r * 0.18, r * 0.78, 0, TAU); g.fill();
+          g.fillStyle = c[2]; g.beginPath(); g.arc(x + side * r * 0.36, cy - r * 0.4, r * 0.38, 0, TAU); g.fill();
+        }
+      }
+    };
+
     // ── Static far canvas: mountains + far hills + mist
     const far = layerCanvas();
     {
@@ -837,22 +1123,23 @@
       plain.addColorStop(0, css(mixc(shade(hsl(grassHue - 10, grassSat - 10, 40)), fog, 0.75)));
       plain.addColorStop(1, css(mixc(shade(hsl(grassHue, grassSat, 34)), fog, 0.55)));
       g.fillStyle = plain; g.fillRect(0, horizonY - 1, W, H - horizonY + 1);
-      if (R.chance(0.8)) {
+      if (R.chance(BIOME.mountains)) {
         const ranges = R.int(1, 2);
         for (let m = 0; m < ranges; m++) {
-          const peakH = Math.min(H, W) * R.range(0.09, 0.22) * (m === 0 ? 1 : 0.7), freq = R.range(2, 4.5), off = R.range(0, 999);
+          const peakH = Math.min(H, W) * R.range(0.09, 0.22) * (m === 0 ? 1 : 0.7) * (jungle ? 1.35 : 1), freq = R.range(2, 4.5), off = R.range(0, 999);
           const mys = new Float32Array(Math.ceil(W) + 2);
           for (let x = 0; x < mys.length; x++) {
             const n = N.fbm1(x / span * freq + off, 7), v = clamp((n - 0.28) / 0.45, 0, 1);
-            mys[x] = horizonY + gap * 0.04 - peakH * (0.12 + 0.88 * Math.pow(v, 1.3));
+            mys[x] = horizonY + gap * 0.04 - peakH * (0.12 + 0.88 * Math.pow(v, jungle ? 0.85 : 1.3));
           }
           let mTop = Infinity; for (const v of mys) mTop = Math.min(mTop, v);
           const mBot = Math.ceil(horizonY + gap * 0.14), top = Math.max(0, Math.floor(mTop) - 1), bh = mBot - top;
           const bw = Math.ceil(W), B = pixelBuffer(bw, bh), d = B.d;
           const mFog = m === 0 && ranges === 2 ? 0.62 : 0.42;
-          const rockD = hsl(R.range(205, 240), R.range(8, 20), R.range(24, 32));
-          const rockL = hsl(R.range(25, 45), R.range(8, 18), R.range(48, 60));
-          const snow = T.name !== 'night' && peakH > Math.min(H, W) * 0.13 && R.chance(0.55);
+          // jungle mountains are steep and green, others bare rock
+          const rockD = jungle ? hsl(grassHue + 15, 35, 13) : hsl(R.range(205, 240), R.range(8, 20), R.range(24, 32));
+          const rockL = jungle ? hsl(grassHue, 30, 30) : hsl(R.range(25, 45), R.range(8, 18), R.range(48, 60));
+          const snow = !jungle && T.name !== 'night' && peakH > Math.min(H, W) * 0.13 && R.chance(0.55);
           const snowLine = peakH * R.range(0.18, 0.35);
           const mOff = R.range(0, 99);
           for (let yy = 0; yy < bh; yy++) {
@@ -881,16 +1168,18 @@
         }
       }
       const mist = g.createLinearGradient(0, horizonY - gap * 0.2, 0, horizonY + gap * 0.15);
-      mist.addColorStop(0, css(fog, 0)); mist.addColorStop(0.7, css(fog, 0.5)); mist.addColorStop(1, css(fog, 0.3));
+      mist.addColorStop(0, css(fog, 0)); mist.addColorStop(0.7, css(fog, Math.min(0.8, 0.5 * BIOME.mist))); mist.addColorStop(1, css(fog, Math.min(0.6, 0.3 * BIOME.mist)));
       g.fillStyle = mist; g.fillRect(0, horizonY - gap * 0.2, W, gap * 0.4);
     }
 
     renderGround(far.g, 0);
     flowerHaze(far.g, 0, 5000 * (W * H) / 1.5e6, 0.4, 0.9);
+    woods(far.g, 0);
+    plantTrees(far.g, 0);
     {
       const g = far.g, r1 = ridges[1], m1 = minOf(r1), M1 = maxOf(r1);
       const mist = g.createLinearGradient(0, m1 - gap * 0.12, 0, M1);
-      mist.addColorStop(0, css(fog, 0)); mist.addColorStop(1, css(fog, 0.32));
+      mist.addColorStop(0, css(fog, 0)); mist.addColorStop(1, css(fog, Math.min(0.6, 0.32 * BIOME.mist)));
       g.fillStyle = mist; g.fillRect(0, m1 - gap * 0.12, W, M1 - m1 + gap * 0.12);
     }
     scene.far = far;
@@ -912,6 +1201,8 @@
       renderGround(layer.g, i);
       tufts(layer.g, i);
       if (i === 1) flowerHaze(layer.g, 1, 3200 * (W * H) / 1.5e6, 0.5, 1.2);
+      woods(layer.g, i);
+      plantTrees(layer.g, i);
       const top = minOf(ys), bottom = lower ? maxOf(lower) + 8 : H + 10;
       const lo = (x) => (lower ? ridgeAt(lower, x) + 8 : H + 12);
 
@@ -938,6 +1229,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x), band = l2 - ry;
         if (band <= 0 || P() > band / maxBand) continue;
         const y = ry + 1 + P() * (band - 1);
+        if (inRiver(x, y, 2 * k) || forestAt(i, x, y) > 0.35) continue;
         const dn = N.fbm2(x * 0.004 / k + 50, y * 0.015 / k, 3);
         if (P() > smooth(0.3, 0.62, dn) * 0.88 + 0.08) continue;
         const si = pickSpecies(x, y), sp = species[si];
@@ -970,6 +1262,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x);
         if (l2 <= ry) continue;
         const y = ry + P() * (l2 - ry);
+        if (inRiver(x, y) || forestAt(i, x, y) > 0.5) continue;
         const t = clamp((y - top) / (bottom - top), 0, 1);
         const b = {
           x, y, h: lerp(gc.h[0], gc.h[1], t) * k * P.range(0.55, 1.35), w: gc.w * k * (0.6 + t * 0.8),
@@ -986,6 +1279,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x);
         if (l2 <= ry) continue;
         const y = ry + P() * (l2 - ry);
+        if (inRiver(x, y, 1)) continue;
         const t = clamp((y - top) / (bottom - top), 0, 1);
         seeds.push({ x, y, h: lerp(cfg.hMin * 1.1, cfg.hMax * 1.25, t) * k * P.range(0.7, 1.2), lean: P.range(-0.2, 0.2), flex: P.range(0.14, 0.24), sz: (i === 3 ? 2.2 : 1.1) * k * (0.6 + t * 0.8), ph: P() * TAU });
       }
@@ -1017,6 +1311,64 @@
       gr.addColorStop(0, 'rgba(255,252,200,1)'); gr.addColorStop(0.12, 'rgba(230,255,150,0.8)'); gr.addColorStop(0.4, 'rgba(190,255,120,0.18)'); gr.addColorStop(1, 'rgba(190,255,120,0)');
       fg.fillStyle = gr; fg.fillRect(0, 0, 64, 64);
       scene.fireflySprite = fc;
+    }
+
+    // ── River sparkles
+    scene.river = river; scene.ridges = ridges; scene.ridgeAt = ridgeAt;
+    if (river) {
+      const n = Math.round(160 * (W * H) / 1.5e6);
+      scene.glints = [];
+      for (let q = 0; q < n; q++) {
+        scene.glints.push({ y: lerp(horizonY + gap * 0.02, H, Math.pow(P(), 0.7)), u: P.range(-0.85, 0.85), sp: P.range(6, 14), ph: P() * TAU, tw: P.range(1.5, 4), len: P.range(0.04, 0.12), x: 0, w: 0, layer: -2 });
+      }
+      scene.glintCol = sun ? css(mixc(sun.col, [255, 255, 255], 0.4)) : css(light);
+      scene.glintAlpha = sun ? (sun.moon ? 0.5 : 0.85) : 0.25;
+    }
+
+    // ── Birds that suit the time of day
+    const BIRDS = {
+      dawn: ['songbirds', 'geese', 'swallows'], morning: ['songbirds', 'swallows', 'hawk'], noon: ['hawk', 'songbirds', 'swallows'],
+      'golden hour': ['geese', 'songbirds', 'swallows'], sunset: ['geese', 'geese', 'songbirds'], dusk: ['bats', 'geese'], night: ['bats'],
+    };
+    let birdTypes = BIRDS[T.name] || [];
+    if (jungle && sun && !sun.moon) birdTypes = birdTypes.map((b) => (b === 'songbirds' || b === 'geese' ? 'parrots' : b));
+    scene.birds = { types: birdTypes, flocks: [], next: R.range(2, 6), sil: css(mixc(hex(T.sky[0][1]), [8, 8, 14], 0.65)) };
+
+    // ── Butterflies by day
+    scene.butterflies = [];
+    const bflyN = { dawn: 3, morning: 9, noon: 8, 'golden hour': 7, sunset: 3 }[T.name] || 0;
+    const nB = Math.round(bflyN * R.range(0.7, 1.4) * Math.sqrt(W * H / 1.5e6));
+    const BFLY = jungle
+      ? [[205, 85, 52], [30, 95, 52], [50, 95, 55], [330, 70, 55], [0, 0, 95]]
+      : [[28, 92, 52], [50, 90, 58], [0, 0, 95], [215, 70, 58], [45, 25, 90], [15, 80, 45]];
+    for (let q = 0; q < nB; q++) {
+      const c = P.pick(BFLY);
+      scene.butterflies.push({
+        x: P() * W, y: lerp(horizonY + gap * 0.45, H * 0.92, P()), vx: 0, vy: 0, size: P.range(5, 8) * k, sc: 1,
+        ph: P() * TAU, seed: P() * 100, speed: P.range(35, 60) * k, mode: 'fly', target: null,
+        wx: P() * W, wy: lerp(horizonY + gap * 0.45, H * 0.9, P()), spots: P.chance(0.6),
+        wing: css(shade(hsl(c[0], c[1], c[2]))), wing2: css(shade(hsl(c[0] + 8, c[1], c[2] - 14))), edge: css(shade(hsl(c[0], 30, 10))),
+      });
+    }
+    scene.bflyPool = [];
+    for (const L of scene.layers) if (L.i >= 2) for (const f of L.flowers) scene.bflyPool.push({ f, layer: L.i });
+
+    // ── Big leaves framing the foreground (forest ferns, jungle fronds)
+    scene.fronds = [];
+    if (BIOME.fronds) {
+      const n = R.int(...BIOME.fronds), m = Math.min(W, H);
+      const cDark = css(shade(hsl(grassHue + 14, grassSat, 8)));
+      const cMid = css(shade(hsl(grassHue + 8, grassSat + 4, jungle ? 14 : 16)));
+      const cLit = css(mixc(shade(hsl(grassHue - 4, grassSat + 6, jungle ? 24 : 26)), light, 0.12));
+      for (let q = 0; q < n; q++) {
+        const side = q % 2 ? 1 : -1, len = m * R.range(0.3, 0.45) * (jungle ? 1 : 0.65);
+        scene.fronds.push({
+          x0: side < 0 ? W * R.range(-0.06, 0.14) : W * (1 - R.range(-0.06, 0.14)), y0: H + 10 * k, len,
+          base: -Math.PI / 2 - side * R.range(0.25, 0.7), curl: -side * R.range(0.4, 0.9), n: 34,
+          leaf: len * (jungle ? R.range(0.24, 0.32) : R.range(0.16, 0.22)), wide: jungle ? R.range(0.2, 0.28) : R.range(0.11, 0.15),
+          flex: R.range(0.05, 0.09), ph: R.range(0, TAU), cDark, cMid, cLit,
+        });
+      }
     }
 
     // ── Overlay: sun bloom, crepuscular rays, vignette
@@ -1064,7 +1416,7 @@
     scene.grade = css(light);
     scene.windCol = new Float32Array(Math.ceil(W / 8) + 2);
     scene.fadeCol = T.sky[0][1];
-    scene.label = `${T.name} · ${species.map((s) => s.type).filter((v, i, a) => a.indexOf(v) === i).join(', ')}`;
+    scene.label = `${T.name} ${BIOME.name}${river ? ' with a river' : ''} · ${species.map((s) => s.type).filter((v, i, a) => a.indexOf(v) === i).join(', ')}`;
     return scene;
   }
 
@@ -1168,6 +1520,7 @@
       const s = swayOf(f, t);
       const tx = f.x + s * f.h, ty = f.y - f.h * (1 - 0.5 * s * s);
       const cx = f.x + s * f.h * 0.25, cy = f.y - f.h * 0.55;
+      f._tx = tx; f._ty = ty;
       const sw = Math.max(1, f.r * 0.1);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.lineCap = 'round';
@@ -1232,6 +1585,259 @@
     }
   }
 
+  // ───────────────────────── river sparkles ─────────────────────────
+  function frontLayerAt(x, y) {
+    for (let i = 3; i >= 0; i--) if (y >= S.ridgeAt(S.ridges[i], x)) return i;
+    return -1;
+  }
+
+  function updateGlints(dt) {
+    const G = S.glints;
+    if (!G) return;
+    const r = S.river, hz = S.horizonY, gap = H - hz;
+    for (const g of G) {
+      const z = clamp((g.y - hz) / gap, 0, 1);
+      g.y += g.sp * (0.25 + z * z * 3) * dt * S.k;
+      if (g.y > H) g.y = hz + gap * (0.02 + Math.random() * 0.25);
+      const j = r.at(g.y);
+      g.w = r.rw[j]; g.x = r.rx[j] + g.u * g.w * 0.5;
+      g.layer = frontLayerAt(g.x, g.y);
+    }
+  }
+
+  function drawGlints(layer, t) {
+    if (!S.glints) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = S.glintCol; ctx.lineCap = 'round';
+    const hz = S.horizonY, gap = H - hz;
+    for (const g of S.glints) {
+      if (g.layer !== layer) continue;
+      const a = Math.pow(0.5 + 0.5 * Math.sin(t * g.tw + g.ph), 3) * S.glintAlpha;
+      if (a < 0.03) continue;
+      const z = clamp((g.y - hz) / gap, 0, 1), L = Math.max(1, g.w * g.len);
+      ctx.globalAlpha = a; ctx.lineWidth = (0.5 + z * 1.6) * S.k;
+      ctx.beginPath(); ctx.moveTo(g.x - L / 2, g.y); ctx.lineTo(g.x + L / 2, g.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ───────────────────────── birds ─────────────────────────
+  const BIRD_KINDS = {
+    songbirds: { n: [6, 16], size: [6, 2.5], speed: [90, 55], flap: 11 },
+    geese: { n: [5, 11], size: [11, 4], speed: [60, 38], flap: 4.5 },
+    hawk: { n: [1, 1], size: [17, 10], speed: [12, 8], flap: 3 },
+    swallows: { n: [2, 5], size: [6, 4], speed: [170, 120], flap: 14 },
+    bats: { n: [2, 6], size: [6, 4], speed: [70, 50], flap: 16 },
+    parrots: { n: [3, 7], size: [9, 4], speed: [95, 60], flap: 9 },
+  };
+  const PARROT_COLS = ['#d8322a', '#2a9d4a', '#2b6fd8', '#f2c230'];
+
+  function spawnFlock(initial) {
+    const B = S.birds;
+    if (!B.types.length) return;
+    const type = B.types[(Math.random() * B.types.length) | 0], cfg = BIRD_KINDS[type];
+    const k = S.k, hz = S.horizonY, gap = H - hz;
+    const dir = Math.random() < 0.5 ? 1 : -1, far = Math.random();
+    const size = lerp(cfg.size[0], cfg.size[1], far) * k, speed = lerp(cfg.speed[0], cfg.speed[1], far) * k;
+    const low = type === 'swallows' || type === 'bats';
+    const y = low ? lerp(hz - gap * 0.25, hz + gap * 0.3, Math.random()) : lerp(hz * 0.12, hz * 0.8, Math.random());
+    const n = cfg.n[0] + ((Math.random() * (cfg.n[1] - cfg.n[0] + 1)) | 0);
+    const members = [];
+    for (let i = 0; i < n; i++) {
+      let ox = 0, oy = 0;
+      if (type === 'geese') { const row = Math.ceil(i / 2), s = i % 2 ? 1 : -1; ox = -row * size * 2.2; oy = s * row * size * 1.3; }
+      else if (type !== 'hawk') { ox = -Math.random() * size * 12; oy = (Math.random() - 0.5) * size * 7; }
+      members.push({ ox, oy, ph: Math.random() * TAU, fr: cfg.flap * (0.85 + Math.random() * 0.3), seed: Math.random() * 100 });
+    }
+    const x = initial ? lerp(W * 0.15, W * 0.85, Math.random()) : (dir > 0 ? -size * 14 : W + size * 14);
+    B.flocks.push({
+      type, dir, x, y, size, speed, members, far, low, age: 0, cx: x, cy: y, ang: Math.random() * TAU,
+      rad: lerp(90, 50, far) * k, col: type === 'parrots' ? PARROT_COLS[(Math.random() * 4) | 0] : null,
+    });
+  }
+
+  function updateBirds(t, dt) {
+    const B = S.birds;
+    if (!B.types.length) return;
+    if (!B.started) { B.started = true; spawnFlock(true); }
+    B.next -= dt;
+    if (B.next <= 0) {
+      if (B.flocks.length < 3) spawnFlock(false);
+      B.next = (S.T.name === 'night' ? 14 : 6) + Math.random() * 12;
+    }
+    for (const fl of B.flocks) {
+      fl.age += dt;
+      if (fl.type === 'hawk') {
+        fl.cx += fl.dir * fl.speed * dt; fl.ang += dt * 0.35 * fl.dir;
+        fl.x = fl.cx + Math.cos(fl.ang) * fl.rad; fl.y = fl.cy + Math.sin(fl.ang) * fl.rad * 0.35;
+      } else {
+        fl.x += fl.dir * fl.speed * dt; fl.y += Math.sin(t * 0.4 + fl.ang) * 3 * dt * S.k;
+      }
+    }
+    const m = (fl) => fl.size * 30;
+    B.flocks = B.flocks.filter((fl) => (fl.type === 'hawk'
+      ? fl.cx > -fl.rad * 2 - 50 && fl.cx < W + fl.rad * 2 + 50
+      : (fl.dir > 0 ? fl.x - m(fl) < W + 50 : fl.x + m(fl) > -50)));
+  }
+
+  function drawFlock(fl, t) {
+    const s = fl.size, bat = fl.type === 'bats';
+    const col = fl.col || S.birds.sil;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = fl.low ? 0.95 : lerp(0.92, 0.55, fl.far);
+    ctx.lineWidth = Math.max(0.7, s * 0.2);
+    const pos = [];
+    ctx.beginPath();
+    for (const m of fl.members) {
+      let x = fl.x + m.ox * fl.dir, y = fl.y + m.oy + Math.sin(t * 1.3 + m.ph) * s * 0.3;
+      if (fl.type === 'swallows') y += Math.sin(t * 2 + m.ph) * (H - S.horizonY) * 0.05;
+      if (bat) { x += (S.N.n1(t * 2 + m.seed) - 0.5) * s * 10; y += (S.N.n1(t * 2.3 + m.seed + 50) - 0.5) * s * 8; }
+      let a;
+      if (fl.type === 'hawk') a = 0.25 + Math.sin(t * m.fr) * 0.15;
+      else if (fl.type === 'songbirds' && Math.sin(t * 0.7 + m.ph) < -0.3) a = 0.2;
+      else a = Math.sin(t * m.fr + m.ph);
+      const wy = -a * s * 0.6, lift = s * (bat ? 0.05 : 0.3);
+      ctx.moveTo(x - s, y + wy);
+      ctx.quadraticCurveTo(x - s * 0.45, y - lift + wy * 0.3, x, y);
+      ctx.quadraticCurveTo(x + s * 0.45, y - lift + wy * 0.3, x + s, y + wy);
+      pos.push(x, y);
+    }
+    ctx.stroke();
+    const neck = fl.type === 'geese' ? 0.55 : fl.type === 'parrots' ? 0.3 : 0.22;
+    ctx.beginPath();
+    for (let i = 0; i < pos.length; i += 2) {
+      const cx = pos[i] + fl.dir * s * neck * 0.4, cy = pos[i + 1] + s * 0.05, rx = s * (0.25 + neck * 0.45);
+      ctx.moveTo(cx + rx, cy); ctx.ellipse(cx, cy, rx, s * 0.1, 0, 0, TAU);
+    }
+    ctx.fill();
+    if (fl.type === 'parrots') {
+      ctx.lineWidth = s * 0.14; ctx.beginPath();
+      for (let i = 0; i < pos.length; i += 2) { ctx.moveTo(pos[i] - fl.dir * s * 0.2, pos[i + 1] + s * 0.05); ctx.lineTo(pos[i] - fl.dir * s * 0.95, pos[i + 1] + s * 0.22); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFlocks(t, which) {
+    for (const fl of S.birds.flocks) {
+      const group = fl.low ? 'front' : fl.far > 0.65 ? 'far' : 'mid';
+      if (group === which) drawFlock(fl, t);
+    }
+  }
+
+  // ───────────────────────── butterflies ─────────────────────────
+  function pickTarget(b) {
+    const pool = S.bflyPool;
+    if (pool.length && Math.random() < 0.75) {
+      let best = null, bd = Infinity;
+      for (let q = 0; q < 8; q++) {
+        const c = pool[(Math.random() * pool.length) | 0], f = c.f;
+        const d = Math.hypot((f._tx ?? f.x) - b.x, (f._ty ?? f.y) - b.y);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return best;
+    }
+    const hz = S.horizonY, gap = H - hz;
+    b.wx = Math.random() * W; b.wy = lerp(hz + gap * 0.4, H * 0.9, Math.random());
+    return null;
+  }
+
+  function updateButterflies(t, dt) {
+    const hz = S.horizonY, gap = H - hz;
+    for (const b of S.butterflies) {
+      b.ph += dt * (b.mode === 'rest' ? 2.2 : 26);
+      if (b.mode === 'rest') {
+        const f = b.target.f;
+        b.x = f._tx ?? f.x; b.y = (f._ty ?? f.y - f.h) - f.r * 0.15;
+        b.rest -= dt;
+        if (b.rest <= 0) { b.mode = 'fly'; b.target = pickTarget(b); b.vy = -b.speed; }
+      } else {
+        let tx, ty;
+        if (b.target) { const f = b.target.f; tx = f._tx ?? f.x; ty = (f._ty ?? f.y - f.h) - f.r * 0.15; }
+        else { tx = b.wx; ty = b.wy; }
+        const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
+        const w1 = S.N.n1(t * 0.9 + b.seed) * 2 - 1, w2 = S.N.n1(t * 1.2 + b.seed + 40) * 2 - 1;
+        const near = Math.min(1, d / (40 * S.k));
+        const sp = b.speed * (0.35 + 0.65 * near), e = Math.min(1, dt * 3);
+        b.vx += ((dx / d) * sp + w1 * sp * 0.8 * near - b.vx) * e;
+        b.vy += ((dy / d) * sp + w2 * sp * 0.8 * near + Math.sin(b.ph * 0.25) * sp * 0.5 * near - b.vy) * e;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (d < 3 * S.k) {
+          if (b.target) { b.mode = 'rest'; b.rest = 2 + Math.random() * 5; b.vx = b.vy = 0; }
+          else b.target = pickTarget(b);
+        }
+      }
+      b.sc = 0.35 + 0.8 * clamp((b.y - hz) / gap, 0, 1);
+    }
+  }
+
+  function drawButterflies() {
+    for (const b of S.butterflies) {
+      const s = b.size * b.sc;
+      const open = b.mode === 'rest' ? 0.3 + 0.7 * Math.abs(Math.sin(b.ph)) : 0.12 + 0.88 * Math.abs(Math.sin(b.ph));
+      const rot = b.mode === 'rest' ? Math.sin(b.ph * 0.3) * 0.2 : clamp(b.vx / b.speed, -1, 1) * 0.45;
+      const co = Math.cos(rot) * dpr, si = Math.sin(rot) * dpr;
+      ctx.setTransform(co, si, -si, co, b.x * dpr, b.y * dpr);
+      for (const side of [-1, 1]) {
+        ctx.save(); ctx.scale(side * open, 1);
+        ctx.fillStyle = b.wing2; ctx.strokeStyle = b.edge; ctx.lineWidth = s * 0.07;
+        ctx.beginPath(); ctx.ellipse(s * 0.38, s * 0.32, s * 0.38, s * 0.3, 0.55, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = b.wing;
+        ctx.beginPath(); ctx.ellipse(s * 0.5, -s * 0.22, s * 0.56, s * 0.36, -0.5, 0, TAU); ctx.fill(); ctx.stroke();
+        if (b.spots) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.arc(s * (0.72 + q * 0.1), -s * (0.42 + q * 0.05), s * 0.05, 0, TAU); ctx.fill(); }
+        }
+        ctx.restore();
+      }
+      ctx.fillStyle = b.edge;
+      ctx.beginPath(); ctx.ellipse(0, s * 0.05, s * 0.07, s * 0.42, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = b.edge; ctx.lineWidth = s * 0.04;
+      ctx.beginPath(); ctx.moveTo(0, -s * 0.32); ctx.quadraticCurveTo(-s * 0.1, -s * 0.6, -s * 0.22, -s * 0.72);
+      ctx.moveTo(0, -s * 0.32); ctx.quadraticCurveTo(s * 0.1, -s * 0.6, s * 0.22, -s * 0.72); ctx.stroke();
+    }
+  }
+
+  // ───────────────────────── foreground fronds ─────────────────────────
+  function drawFronds(t) {
+    if (!S.fronds.length) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const fr of S.fronds) {
+      const sw = (windAt(clamp(fr.x0, 0, W)) * 0.5 + 0.35 * Math.sin(t * 0.8 + fr.ph)) * fr.flex;
+      const pts = [], step = fr.len / fr.n;
+      let x = fr.x0, y = fr.y0;
+      for (let j = 0; j <= fr.n; j++) {
+        const tj = j / fr.n, ang = fr.base + sw * (0.4 + tj * 1.4) + fr.curl * Math.pow(tj, 1.6);
+        pts.push([x, y, ang]);
+        x += Math.cos(ang) * step; y += Math.sin(ang) * step;
+      }
+      ctx.strokeStyle = fr.cDark; ctx.lineWidth = Math.max(1, fr.len * 0.009); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (const p of pts) ctx.lineTo(p[0], p[1]);
+      ctx.stroke();
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.fillStyle = pass ? fr.cLit : fr.cMid;
+        ctx.beginPath();
+        for (let j = 2; j < fr.n; j++) {
+          const [px, py, ang] = pts[j], tj = j / fr.n;
+          const L = fr.leaf * Math.pow(Math.sin(Math.PI * Math.min(1, tj * 1.1)), 0.6) * (1 - tj * 0.3);
+          if (L < 0.5) continue;
+          for (const s of [-1, 1]) {
+            const la = ang + s * (0.95 - tj * 0.35) + Math.sin(t * 1.3 + j * 0.7 + fr.ph) * 0.04;
+            if ((Math.sin(la) < 0 ? 1 : 0) !== pass) continue;
+            const tx = px + Math.cos(la) * L, ty = py + Math.sin(la) * L + L * 0.15;
+            const mx = (px + tx) / 2, my = (py + ty) / 2, nx = -Math.sin(la) * L * fr.wide, ny = Math.cos(la) * L * fr.wide;
+            ctx.moveTo(px, py);
+            ctx.quadraticCurveTo(mx + nx, my + ny, tx, ty);
+            ctx.quadraticCurveTo(mx - nx, my - ny, px, py);
+          }
+        }
+        ctx.fill();
+      }
+    }
+  }
+
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1267,17 +1873,28 @@
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(cl.view.c, 0, 0);
+    updateBirds(t, dt);
+    updateGlints(dt);
+    drawFlocks(t, 'far');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(S.far.c, 0, 0);
+    drawGlints(0, t);
+    drawFlocks(t, 'mid');
 
     for (const L of S.layers) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(L.canvas.c, 0, 0);
+      drawGlints(L.i, t);
       drawGrass(L, L.blades, t);
       drawSeeds(L, t);
       drawLayerFlowers(L, t);
       drawGrass(L, L.front, t);
     }
 
+    drawFlocks(t, 'front');
+    drawFronds(t);
+    updateButterflies(t, dt);
+    drawButterflies();
     drawParticles(t, dt);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);

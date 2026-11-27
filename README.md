@@ -17,9 +17,12 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
 ## What gets randomised
 
 - **Time of day:** dawn, morning, noon, golden hour, sunset, dusk or night. The most flattering light (golden hour and sunset) is picked most often. Each time has its own sky, light colour, haze, clouds, sun or moon, and stars.
-- **Landscape:** distant mountain ranges, four layers of rolling hills shaped into a valley, mist and rim light.
+- **Landscape:** a **meadow valley** with scattered groves, a **forest valley** with pine and leafy woods, or a **jungle valley** with steep green mountains, dense canopy, palms, heavy mist and big fronds framing the view. Most valleys get a **river** that winds through the low gaps between the hills, reflects the sky, and catches the sun or moon.
 - **Flowers:** 4–7 species per valley, drawn from daisies, cosmos, poppies, roses, star clusters, coneflowers, tulips, bellflowers, lupine/lavender spikes and allium globes. Their colours come from one palette per scene (wild, analogous, pastel, warm, cool or complementary). The flowers grow in natural drifts and patches, get bigger as they get closer, and fade into the haze further away.
-- **Life:** wind gusts that roll across the meadow, drifting pollen and petals by day, and fireflies at dusk and night.
+- **Life:** wind gusts that roll across the meadow, sparkles drifting down the river, and pollen and petals by day.
+  - **Birds that suit the time of day:** songbirds and swallows in the morning, a hawk circling at noon, V-shaped formations of geese at golden hour and sunset, and bats at dusk and night. Jungles get colourful parrots.
+  - **Butterflies** flutter between flowers, land, slowly open and close their wings, then fly on.
+  - **Fireflies** glow at dusk and night.
 
 ## How it looks realistic
 
