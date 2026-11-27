@@ -142,10 +142,9 @@
   ];
 
   // ───────────────────────── landscapes ─────────────────────────
-  // fronds: big foreground leaves framing the view
   const BIOMES = {
-    meadow: { key: 'meadow', name: 'meadow valley', river: 0.65, fronds: null, mist: 1, mountains: 0.8, deer: true },
-    jungle: { key: 'jungle', name: 'tropical valley', river: 0.8, fronds: [2, 4], mist: 1.3, mountains: 0.95, deer: false },
+    meadow: { key: 'meadow', name: 'meadow valley', river: 0.65, mist: 1, mountains: 0.8, deer: true },
+    jungle: { key: 'jungle', name: 'tropical valley', river: 0.8, mist: 1.3, mountains: 0.95, deer: false },
   };
 
   // ───────────────────────── flower painters ─────────────────────────
@@ -451,8 +450,8 @@
     rose: { size: 0.85, height: 0.7, w: 0.7, center: [[0, 0, 0]] },
     stars: { size: 1.1, height: 0.6, w: 1.0, center: [[50, 95, 58], [55, 30, 90]] },
     cone: { size: 1.0, height: 1.1, w: 0.9, center: [[22, 70, 28], [30, 75, 36]] },
-    tulip: { size: 1.25, height: 0.8, w: 0.9, center: [[0, 0, 0]] },
-    bell: { size: 1.25, height: 0.9, w: 0.9, center: [[0, 0, 0]] },
+    tulip: { size: 1.05, height: 0.8, w: 0.9, center: [[0, 0, 0]] },
+    bell: { size: 1.05, height: 0.9, w: 0.9, center: [[0, 0, 0]] },
     spike: { size: 0.6, height: 0.8, w: 1.1, center: [[0, 0, 0]] },
     globe: { size: 0.9, height: 1.2, w: 0.8, center: [[0, 0, 0]] },
   };
@@ -469,12 +468,12 @@
       if (R.chance(0.14)) return [R.range(30, 60), R.range(10, 30), R.range(91, 95)]; // white / cream
       if (R.chance(0.1)) return [R.range(42, 54), R.range(85, 95), R.range(53, 60)]; // sunny yellow
       switch (scheme) {
-        case 'wild': return [R.range(0, 360), R.range(55, 85), R.range(50, 66)];
-        case 'analog': return [base + R.range(-35, 35), R.range(50, 82), R.range(50, 70)];
-        case 'pastel': return [R.range(0, 360), R.range(40, 68), R.range(72, 84)];
-        case 'warm': return [R.range(-30, 55), R.range(62, 90), R.range(48, 64)];
-        case 'cool': return [R.range(190, 300), R.range(40, 70), R.range(52, 72)];
-        default: return [base + (R.chance(0.5) ? 0 : 180) + R.range(-18, 18), R.range(50, 82), R.range(50, 68)];
+        case 'wild': return [R.range(0, 360), R.range(45, 75), R.range(50, 66)];
+        case 'analog': return [base + R.range(-35, 35), R.range(42, 72), R.range(50, 70)];
+        case 'pastel': return [R.range(0, 360), R.range(32, 58), R.range(72, 84)];
+        case 'warm': return [R.range(-30, 55), R.range(52, 80), R.range(48, 64)];
+        case 'cool': return [R.range(190, 300), R.range(34, 62), R.range(52, 72)];
+        default: return [base + (R.chance(0.5) ? 0 : 180) + R.range(-18, 18), R.range(42, 72), R.range(50, 68)];
       }
     };
     return { scheme, next: () => avoidGreen(pick()) };
@@ -737,12 +736,12 @@
     }
     const lakeD = (x, y) => {
       const dx = (x - lake.cx) / lake.rx, dy = (y - lake.cy) / lake.ry;
-      return (dx * dx + dy * dy) / (1 + (N.n1(x * 0.012 / k + lake.off) - 0.5) * 0.35);
+      return (dx * dx + dy * dy) / (1 + (N.n1(x * 0.012 / k + lake.off) - 0.5) * 0.35 + (N.n2(x * 0.03 / k + lake.off, y * 0.1 / k) - 0.5) * 0.14);
     };
     const inLake = (i, x, y, m = 0) => !!lake && i === lake.li && lakeD(x, y) < Math.pow(1 + m / ((lake.rx + lake.ry) / 2), 2);
     const inWater = (i, x, y, m = 0) => inRiver(x, y, m) || inLake(i, x, y, m);
     const deepW = shade(hsl(jungle ? 168 : 198, 32, 13));
-    if (lake) { lake.shoreC = shade(hsl(grassHue, grassSat, 20)); lake.shore = 0.35; }
+    if (lake) lake.shoreC = mixc(shade(hsl(grassHue + 4, grassSat + 4, 27), LAYERS[lake.li].fog), [0, 0, 0], 0.18);
     const bankC = hsl(32, 22, jungle ? 18 : 24);
 
     // ── Species
@@ -801,6 +800,14 @@
       }
       g.restore();
     };
+    const blurSprite = (spr, px) => {
+      const pad = Math.ceil(px * 2.5), c = document.createElement('canvas');
+      c.width = spr.c.width + pad * 2; c.height = spr.c.height + pad * 2;
+      const g = c.getContext('2d');
+      if (!('filter' in g)) return spr;
+      g.filter = `blur(${px}px)`; g.drawImage(spr.c, pad, pad);
+      return { c, ax: spr.ax + pad / spr.spx, ay: spr.ay + pad / spr.spx, spx: spr.spx };
+    };
     const makeSprite = (sp, fogAmt, spx, rnd) => {
       const b = BOXES[sp.type];
       const c = document.createElement('canvas');
@@ -829,6 +836,15 @@
       const B = pixelBuffer(bw, bh), d = B.d;
       const fogBase = LAYERS[i].fog, detail = 0.4 + i * 0.2;
       const csOff = R.range(0, 99), ptOff = R.range(0, 99);
+      // what the lake mirrors: the sky and every hill layer behind it, flattened at CSS resolution
+      let mirror = null;
+      if (lake && i === lake.li) {
+        const mc = document.createElement('canvas'); mc.width = Math.ceil(W); mc.height = Math.ceil(H);
+        const mg = mc.getContext('2d');
+        mg.drawImage(sky.c, 0, 0, mc.width, mc.height); mg.drawImage(far.c, 0, 0, mc.width, mc.height);
+        for (const L of scene.layers) if (L.i < i) mg.drawImage(L.canvas.c, 0, 0, mc.width, mc.height);
+        mirror = { d: mg.getImageData(0, 0, mc.width, mc.height).data, w: mc.width, h: mc.height };
+      }
       const ridgeCol = new Float32Array(bw), slopeCol = new Float32Array(bw), lowCol = new Float32Array(bw);
       for (let x = 0; x < bw; x++) {
         ridgeCol[x] = ridgeAt(ys, x);
@@ -856,18 +872,22 @@
           if (lake && i === lake.li) {
             const ld = lakeD(x, y);
             if (ld < 1) {
-              const yz = clamp((y - (lake.cy - lake.ry)) / (2 * lake.ry), 0, 1);
-              const refl = skyColAt(lerp(0.98, 0.55, yz)), mt = 0.06 + 0.25 * yz;
-              const shore = smooth(0.5, 0.05, yz) * lake.shore;
-              const m = (1 + (N.n2(x * 0.02 / k, y * 0.6 / k) - 0.5) * 0.06) * (1 - smooth(0.75, 1, ld) * 0.3);
-              let r = lerp(lerp(refl[0], deepW[0], mt), lake.shoreC[0], shore) * m;
-              let g2 = lerp(lerp(refl[1], deepW[1], mt), lake.shoreC[1], shore) * m;
-              let b = lerp(lerp(refl[2], deepW[2], mt), lake.shoreC[2], shore) * m;
+              const yz = clamp((y - (lake.cy - lake.ry)) / (2 * lake.ry), 0, 1), mt = 0.08 + 0.3 * yz;
+              // mirror about the far shoreline, broken up by small ripples
+              const wob = (N.n2(x * 0.03 / k, y * 0.5 / k) - 0.5) * (1.5 + yz * 5) * k;
+              const mx = clamp(Math.round(x + wob), 0, mirror.w - 1);
+              const my = 2 * (lake.cy - lake.ry) - y + wob * 0.3;
+              // above the bank's own ridge the mirror shows sky and distant land; below it, the grassy bank
+              const mo = (clamp(Math.round(Math.min(my, ridgeAt(ys, mx) - 2)), 0, mirror.h - 1) * mirror.w + mx) * 4;
+              const bt = smooth(-3 * k, 3 * k, my - ridgeAt(ys, mx));
+              const rr = lerp(mirror.d[mo] * 0.9, lake.shoreC[0], bt), rg = lerp(mirror.d[mo + 1] * 0.9, lake.shoreC[1], bt), rb = lerp(mirror.d[mo + 2] * 0.92, lake.shoreC[2], bt);
+              const m = (1 + (N.n2(x * 0.02 / k, y * 0.6 / k) - 0.5) * 0.05) * (1 - smooth(0.8, 1, ld) * 0.25);
+              let r = lerp(rr, deepW[0], mt) * m, g2 = lerp(rg, deepW[1], mt) * m, b = lerp(rb, deepW[2], mt) * m;
               if (sun && !sun.hidden) {
                 const gl = Math.exp(-Math.abs(x - sun.x) / (W * 0.03)) * T.halo * (sun.moon ? 0.45 : 0.8) * smooth(0.4, 0.8, N.n2(x * 0.15 / k, y * 1.2 / k));
                 r += (sun.col[0] - r) * gl; g2 += (sun.col[1] - g2) * gl; b += (sun.col[2] - b) * gl;
               }
-              const fz = fogBase * 0.6;
+              const fz = fogBase * 0.3;
               d[o] = lerp(r, fog[0], fz); d[o + 1] = lerp(g2, fog[1], fz); d[o + 2] = lerp(b, fog[2], fz);
               d[o + 3] = 255 * a;
               continue;
@@ -1082,7 +1102,7 @@
         grass: { density: 1 / 60, max: 3500, h: [3, 7], w: 0.5, flex: [0.1, 0.18], tips: false }, seeds: 0 },
       { rMin: 3, rMax: 7.5, hMin: 12, hMax: 34, density: 1 / 330, max: 1200, stemW: 1.0, spx: 0.7, variants: 3,
         grass: { density: 1 / 95, max: 3800, h: [6, 17], w: 0.8, flex: [0.1, 0.2], tips: true }, seeds: 1 / 2600 },
-      { rMin: 7, rMax: 26, hMin: 34, hMax: 130, density: 1 / 1000, max: 520, stemW: 2, spx: 1.35, variants: 4, leaves: true,
+      { rMin: 6, rMax: 22, hMin: 34, hMax: 130, density: 1 / 1000, max: 520, stemW: 2, spx: 1.35, variants: 4, leaves: true,
         grass: { density: 1 / 110, max: 4200, h: [14, 56], w: 1.25, flex: [0.1, 0.22], tips: true }, seeds: 1 / 3200 },
     ];
 
@@ -1113,6 +1133,7 @@
         for (let v = 0; v < cfg.variants; v++) arr.push(makeSprite(sp, LAYERS[i].fog, cfg.spx, R));
         return arr;
       });
+      const soft = i === 3 ? sprites.map((arr) => arr.map((spr) => blurSprite(spr, DR * cfg.spx * 0.12))) : null;
 
       const stemCol = css(shade(hsl(grassHue + 6, grassSat + 6, 25), LAYERS[i].fog));
       const stemLit = css(shade(hsl(grassHue - 4, grassSat + 2, 42), LAYERS[i].fog), 0.8);
@@ -1136,8 +1157,10 @@
           r: lerp(cfg.rMin, cfg.rMax, t) * k * sp.sizeMul * P.range(0.8, 1.2),
           sp: sprites[si][P.int(0, cfg.variants - 1)],
           flex: P.range(0.07, 0.13), phase: P() * TAU, freq: P.range(1.2, 2.4),
+          soft: !!soft && P() < smooth(0.68, 0.9, t),
           tilt: sp.type === 'spike' || sp.type === 'globe' ? P.range(-0.08, 0.08) : P.range(-0.35, 0.35),
         };
+        if (f.soft) f.sp = soft[si][P.int(0, cfg.variants - 1)];
         if (cfg.leaves) {
           f.leaves = [];
           const nl = P.int(1, 3);
@@ -1295,24 +1318,6 @@
     scene.bflyPool = [];
     for (const L of scene.layers) if (L.i >= 2) for (const f of L.flowers) scene.bflyPool.push({ f, layer: L.i });
 
-    // ── Big leaves framing the foreground of tropical valleys
-    scene.fronds = [];
-    if (BIOME.fronds) {
-      const n = R.int(...BIOME.fronds), m = Math.min(W, H);
-      const cDark = css(shade(hsl(grassHue + 14, grassSat, 8)));
-      const cMid = css(shade(hsl(grassHue + 8, grassSat + 4, jungle ? 14 : 16)));
-      const cLit = css(mixc(shade(hsl(grassHue - 4, grassSat + 6, jungle ? 24 : 26)), light, 0.12));
-      for (let q = 0; q < n; q++) {
-        const side = q % 2 ? 1 : -1, len = m * R.range(0.3, 0.45) * (jungle ? 1 : 0.65);
-        scene.fronds.push({
-          x0: side < 0 ? W * R.range(-0.06, 0.14) : W * (1 - R.range(-0.06, 0.14)), y0: H + 10 * k, len,
-          base: -Math.PI / 2 - side * R.range(0.25, 0.7), curl: -side * R.range(0.4, 0.9), n: 34,
-          leaf: len * (jungle ? R.range(0.24, 0.32) : R.range(0.16, 0.22)), wide: jungle ? R.range(0.2, 0.28) : R.range(0.11, 0.15),
-          flex: R.range(0.05, 0.09), ph: R.range(0, TAU), cDark, cMid, cLit,
-        });
-      }
-    }
-
     // ── Overlay: sun bloom, crepuscular rays, vignette
     const over = layerCanvas();
     {
@@ -1468,7 +1473,8 @@
       const sw = Math.max(1, f.r * 0.1);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.lineCap = 'round';
-      ctx.strokeStyle = L.stemCol; ctx.lineWidth = sw;
+      ctx.globalAlpha = f.soft ? 0.55 : 1;
+      ctx.strokeStyle = L.stemCol; ctx.lineWidth = f.soft ? sw * 1.6 : sw;
       ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(cx, cy, tx, ty); ctx.stroke();
       ctx.strokeStyle = L.stemLit; ctx.lineWidth = sw * 0.35;
       const off = side * sw * 0.25;
@@ -1492,6 +1498,7 @@
           ctx.beginPath(); ctx.moveTo(len * 0.05, 0); ctx.quadraticCurveTo(len * 0.5, w * 0.15, len * 0.92, w * 0.38); ctx.stroke();
         }
       }
+      ctx.globalAlpha = 1;
       drawHead(f, tx, ty, s);
     }
   }
@@ -1566,10 +1573,10 @@
     const hz = S.horizonY, gap = H - hz;
     for (const g of S.glints) {
       if (g.layer !== layer) continue;
-      const a = Math.pow(0.5 + 0.5 * Math.sin(t * g.tw + g.ph), 3) * S.glintAlpha;
+      const a = Math.pow(0.5 + 0.5 * Math.sin(t * g.tw + g.ph), 5) * S.glintAlpha;
       if (a < 0.03) continue;
-      const z = clamp((g.y - hz) / gap, 0, 1), L = Math.max(1, g.w * g.len);
-      ctx.globalAlpha = a; ctx.lineWidth = (0.5 + z * 1.6) * S.k;
+      const z = clamp((g.y - hz) / gap, 0, 1), L = Math.max(0.8, g.w * g.len * 0.45);
+      ctx.globalAlpha = a; ctx.lineWidth = (0.6 + z * 1.3) * S.k;
       ctx.beginPath(); ctx.moveTo(g.x - L / 2, g.y); ctx.lineTo(g.x + L / 2, g.y); ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -1750,45 +1757,6 @@
       ctx.strokeStyle = b.edge; ctx.lineWidth = s * 0.04;
       ctx.beginPath(); ctx.moveTo(0, -s * 0.32); ctx.quadraticCurveTo(-s * 0.1, -s * 0.6, -s * 0.22, -s * 0.72);
       ctx.moveTo(0, -s * 0.32); ctx.quadraticCurveTo(s * 0.1, -s * 0.6, s * 0.22, -s * 0.72); ctx.stroke();
-    }
-  }
-
-  // ───────────────────────── foreground fronds ─────────────────────────
-  function drawFronds(t) {
-    if (!S.fronds.length) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const fr of S.fronds) {
-      const sw = (windAt(clamp(fr.x0, 0, W)) * 0.5 + 0.35 * Math.sin(t * 0.8 + fr.ph)) * fr.flex;
-      const pts = [], step = fr.len / fr.n;
-      let x = fr.x0, y = fr.y0;
-      for (let j = 0; j <= fr.n; j++) {
-        const tj = j / fr.n, ang = fr.base + sw * (0.4 + tj * 1.4) + fr.curl * Math.pow(tj, 1.6);
-        pts.push([x, y, ang]);
-        x += Math.cos(ang) * step; y += Math.sin(ang) * step;
-      }
-      ctx.strokeStyle = fr.cDark; ctx.lineWidth = Math.max(1, fr.len * 0.009); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-      for (const p of pts) ctx.lineTo(p[0], p[1]);
-      ctx.stroke();
-      for (let pass = 0; pass < 2; pass++) {
-        ctx.fillStyle = pass ? fr.cLit : fr.cMid;
-        ctx.beginPath();
-        for (let j = 2; j < fr.n; j++) {
-          const [px, py, ang] = pts[j], tj = j / fr.n;
-          const L = fr.leaf * Math.pow(Math.sin(Math.PI * Math.min(1, tj * 1.1)), 0.6) * (1 - tj * 0.3);
-          if (L < 0.5) continue;
-          for (const s of [-1, 1]) {
-            const la = ang + s * (0.95 - tj * 0.35) + Math.sin(t * 1.3 + j * 0.7 + fr.ph) * 0.04;
-            if ((Math.sin(la) < 0 ? 1 : 0) !== pass) continue;
-            const tx = px + Math.cos(la) * L, ty = py + Math.sin(la) * L + L * 0.15;
-            const mx = (px + tx) / 2, my = (py + ty) / 2, nx = -Math.sin(la) * L * fr.wide, ny = Math.cos(la) * L * fr.wide;
-            ctx.moveTo(px, py);
-            ctx.quadraticCurveTo(mx + nx, my + ny, tx, ty);
-            ctx.quadraticCurveTo(mx - nx, my - ny, px, py);
-          }
-        }
-        ctx.fill();
-      }
     }
   }
 
@@ -2058,7 +2026,6 @@
     }
 
     drawFlocks(t, 'front');
-    drawFronds(t);
     updateButterflies(t, dt);
     drawButterflies();
     drawParticles(t, dt);
@@ -2071,6 +2038,8 @@
     // colour grade + film grain
     ctx.globalCompositeOperation = 'soft-light';
     ctx.globalAlpha = S.T.grade; ctx.fillStyle = S.grade; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.globalAlpha = 0.1; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'overlay';
     ctx.globalAlpha = 0.045;
     ctx.setTransform(1, 0, 0, 1, (Math.random() * 160) | 0, (Math.random() * 160) | 0);

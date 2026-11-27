@@ -18,7 +18,7 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
 ## What gets randomised
 
 - **Time of day:** dawn, morning, noon, golden hour, sunset, dusk or night. The most flattering light (golden hour and sunset) is picked most often. Each time has its own sky, light colour, haze, clouds, sun or moon, and stars.
-- **Landscape:** either an open **meadow valley**, or a lush **tropical valley** with steep green mountains, heavy mist and big fronds framing the view. Most valleys get a **river** that winds through the low gaps between the hills, reflects the sky, and catches the sun or moon.
+- **Landscape:** either an open **meadow valley**, or a lush **tropical valley** with steep green mountains and heavy mist. Most valleys get a **river** that winds through the low gaps between the hills, reflects the sky, and catches the sun or moon.
 - **Flowers:** 4–7 species per valley, drawn from daisies, cosmos, poppies, roses, star clusters, coneflowers, tulips, bellflowers, lupine/lavender spikes and allium globes. Their colours come from one palette per scene (wild, analogous, pastel, warm, cool or complementary). The flowers grow in natural drifts and patches, get bigger as they get closer, and fade into the haze further away.
 - **Life:** wind gusts that roll across the meadow, sparkles drifting down the river, and pollen and petals by day.
   - **Birds that suit the time of day:** songbirds and swallows in the morning, a hawk circling at noon, V-shaped formations of geese at golden hour and sunset, and bats at dusk and night. Jungles get colourful parrots.
@@ -35,6 +35,8 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
 - The hills have dry and lush patches, shadows from passing clouds, grass texture, and haze that thickens with distance. Peaks can have snow.
 - Petals are irregular, with colour that changes from base to tip and with veins. Flowers are lit from the sun's side, and petals glow when the sun is low behind them.
 - Grass blades catch the light at their tips, and wild grasses with seed heads sway among the flowers.
+- The lake mirrors the bank, the hills and the sky behind it, broken up by small ripples.
+- The camera focuses on the middle distance, so the closest flowers are softly out of focus, as in a photo.
 - Finishing touches: a glow around the sun, sun rays, a vignette, a colour tint matched to the time of day, and fine film grain.
 
 ## Files
