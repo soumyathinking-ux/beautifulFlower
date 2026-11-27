@@ -73,3 +73,25 @@ canvas {
 .sound.on .ico-on {
   display: block;
 }
+
+.fade {
+  position: fixed;
+  inset: 0;
+  background: #0b0d18;
+  pointer-events: none;
+  transition: opacity 1.6s ease;
+}
+
+.fade.gone {
+  opacity: 0;
+}
+
+.noscript {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #fff;
+  font: 16px system-ui, sans-serif;
+}

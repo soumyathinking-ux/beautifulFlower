@@ -1,46 +1,50 @@
 # Beautiful Flower Valley
 
-Every time you open the page, it paints a new valley full of flowers. The time of day, hills, sky, clouds, flower species and colours are all random. The flowers and grass sway in a gentle wind.
+Every time you open the page, it builds a new 3D valley full of flowers. The time of day, sky, terrain, water, flowers and weather are all random. Tens of thousands of grass blades and flowers sway in the wind.
 
 ## Run it
 
-Open `index.html` in a browser. It doesn't need a build step, a server or any dependencies.
+The page uses JavaScript modules, which browsers only load from a web server, not from a file opened by double-clicking. To run it locally, start any static server in this folder, for example:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+On a hosting service like Netlify it works as-is, with no build step. three.js is included in `vendor/`, so the page doesn't depend on any other website.
+
+It needs a browser with WebGL 2, which every current desktop and mobile browser has.
 
 ## Controls
 
 | Action | What it does |
 | --- | --- |
-| Click / tap / Space | Paint a new valley |
+| Click / tap / Space | Build a new valley |
+| Move the mouse | Look around a little |
 | S | Save the current view as a PNG |
 | M or the speaker button | Turn the nature sounds on or off |
 | `?seed=12345` in the URL | Reopen a valley you liked. The current seed is shown in the corner. |
+| `&quality=low`, `medium` or `high` | Override the automatic grass and flower density |
 
 ## What gets randomised
 
-- **Time of day:** dawn, morning, noon, golden hour, sunset, dusk or night. The most flattering light (golden hour and sunset) is picked most often. Each time has its own sky, light colour, haze, clouds, sun or moon, and stars.
-- **Landscape:** either an open **meadow valley**, or a lush **tropical valley** with steep green mountains and heavy mist. Most valleys get a **river** that winds through the low gaps between the hills, reflects the sky, and catches the sun or moon.
-- **Flowers:** 4–7 species per valley, drawn from daisies, cosmos, poppies, roses, star clusters, coneflowers, tulips, bellflowers, lupine/lavender spikes and allium globes. Their colours come from one palette per scene (wild, analogous, pastel, warm, cool or complementary). The flowers grow in natural drifts and patches, get bigger as they get closer, and fade into the haze further away.
-- **Life:** wind gusts that roll across the meadow, sparkles drifting down the river, and pollen and petals by day.
-  - **Birds that suit the time of day:** songbirds and swallows in the morning, a hawk circling at noon, V-shaped formations of geese at golden hour and sunset, and bats at dusk and night. Jungles get colourful parrots.
-  - **Butterflies** flutter between flowers, land, slowly open and close their wings, then fly on.
-  - **Fireflies** glow at dusk and night.
-  - **Deer** graze in meadow valleys: they lift their heads to look around, wander a few steps, flick their tails, and sometimes have a spotted fawn with them.
-- **Water:** besides rivers, a valley can have a **lake** in the valley floor (misty in the early morning) and a **waterfall** pouring down a mountain cliff, often feeding the river.
-- **Seasons and weather:** some meadows are in **autumn**, with golden grass and drifting orange leaves. Some days bring a light **rain shower**, sometimes with a **rainbow**. A rainbow only appears with the sun behind you, so those scenes leave the sun out of view.
-- **Sound** (speaker button, or press **M**): every sound is generated live in the browser. There's wind that rises with the gusts, flowing water, the waterfall's roar, rain, birdsong by day, crickets and the odd owl at night, and insects humming in the jungle. Sound starts off because browsers don't allow pages to start sound on their own; the site remembers your choice.
-
-## How it looks realistic
-
-- The sky, clouds, mountains and hillsides are shaded pixel by pixel when a valley is generated. The sun gets a soft haze around it, clouds are lit from the sun's side, and slopes facing the sun are lighter.
-- The hills have dry and lush patches, shadows from passing clouds, grass texture, and haze that thickens with distance. Peaks can have snow.
-- Petals are irregular, with colour that changes from base to tip and with veins. Flowers are lit from the sun's side, and petals glow when the sun is low behind them.
-- Grass blades catch the light at their tips, and wild grasses with seed heads sway among the flowers.
-- The lake mirrors the bank, the hills and the sky behind it, broken up by small ripples.
-- The camera focuses on the middle distance, so the closest flowers are softly out of focus, as in a photo.
-- Finishing touches: a glow around the sun, sun rays, a vignette, a colour tint matched to the time of day, and fine film grain.
+- **Time of day:** dawn, morning, noon, golden hour, sunset, dusk or night. Golden hour and sunset are picked most often. A physically based sky model sets the sky colour from the sun's position. Nights get a deep-blue starry sky, often with a moon.
+- **Landscape:** a meadow or tropical valley, with rolling hills, flat valley floor, and distant ridged mountains (snow-capped in many meadow valleys).
+- **Water:** most valleys get a **river** winding down the valley, and some get a **lake**. Water reflects the sky and mountains, with moving ripples and sun glints.
+- **Grass and flowers:** up to about 170,000 grass blades and 14,000 flowers, all moving in the wind. There are 4–6 species per valley, from daisies, cosmos, poppies, roses, star clusters, coneflowers, tulips, bellflowers, lupine spikes and allium globes, each growing in natural drifts. Distant flower fields tint the hillsides.
+- **Seasons and weather:** some meadows are in **autumn**, with golden grass. Some days bring a **rain shower**, often with a **rainbow**. A rainbow forms opposite the sun, so in those scenes the sun is behind you.
+- **Life:**
+  - Birds that suit the time of day: songbirds and swallows in the morning, a hawk circling at noon, geese in V formation at golden hour and sunset, and bats at night.
+  - Butterflies that land on flowers.
+  - Pollen in the air by day, and fireflies at dusk and night.
+- **Sound** (speaker button or **M**): wind, flowing water, rain, birdsong, crickets, owls and tropical insects, all generated live in the browser.
 
 ## Files
 
-- `index.html`: the page
-- `style.css`: full-screen canvas and the hint pill
-- `valley.js`: all of the scene generation and animation
+- `index.html`, `style.css`: the page
+- `src/main.js`: scene building, shaders, wildlife and the animation loop
+- `src/noise.js`: seeded random numbers and noise
+- `src/flowers.js`: the petal painters that draw each flower species into a texture
+- `src/sound.js`: the synthesised nature sounds
+- `vendor/`: three.js 0.169 and its Sky and Water add-ons (MIT licence, see `vendor/THREE-LICENSE`)
+- `classic/`: the earlier 2D version, which still works on its own
