@@ -18,15 +18,15 @@ Open `index.html` in a browser. It doesn't need a build step, a server or any de
 ## What gets randomised
 
 - **Time of day:** dawn, morning, noon, golden hour, sunset, dusk or night. The most flattering light (golden hour and sunset) is picked most often. Each time has its own sky, light colour, haze, clouds, sun or moon, and stars.
-- **Landscape:** a **meadow valley** with scattered groves, a **forest valley** with pine and leafy woods, or a **jungle valley** with steep green mountains, dense canopy, palms, heavy mist and big fronds framing the view. Most valleys get a **river** that winds through the low gaps between the hills, reflects the sky, and catches the sun or moon.
+- **Landscape:** either an open **meadow valley**, or a lush **tropical valley** with steep green mountains, heavy mist and big fronds framing the view. Most valleys get a **river** that winds through the low gaps between the hills, reflects the sky, and catches the sun or moon.
 - **Flowers:** 4–7 species per valley, drawn from daisies, cosmos, poppies, roses, star clusters, coneflowers, tulips, bellflowers, lupine/lavender spikes and allium globes. Their colours come from one palette per scene (wild, analogous, pastel, warm, cool or complementary). The flowers grow in natural drifts and patches, get bigger as they get closer, and fade into the haze further away.
 - **Life:** wind gusts that roll across the meadow, sparkles drifting down the river, and pollen and petals by day.
   - **Birds that suit the time of day:** songbirds and swallows in the morning, a hawk circling at noon, V-shaped formations of geese at golden hour and sunset, and bats at dusk and night. Jungles get colourful parrots.
   - **Butterflies** flutter between flowers, land, slowly open and close their wings, then fly on.
   - **Fireflies** glow at dusk and night.
-  - **Deer** graze in meadows and forests: they lift their heads to look around, wander a few steps, flick their tails, and sometimes have a spotted fawn with them.
+  - **Deer** graze in meadow valleys: they lift their heads to look around, wander a few steps, flick their tails, and sometimes have a spotted fawn with them.
 - **Water:** besides rivers, a valley can have a **lake** in the valley floor (misty in the early morning) and a **waterfall** pouring down a mountain cliff, often feeding the river.
-- **Seasons and weather:** some meadows and forests are in **autumn**, with orange and red trees and drifting leaves. Some days bring a light **rain shower**, sometimes with a **rainbow**. A rainbow only appears with the sun behind you, so those scenes leave the sun out of view.
+- **Seasons and weather:** some meadows are in **autumn**, with golden grass and drifting orange leaves. Some days bring a light **rain shower**, sometimes with a **rainbow**. A rainbow only appears with the sun behind you, so those scenes leave the sun out of view.
 - **Sound** (speaker button, or press **M**): every sound is generated live in the browser. There's wind that rises with the gusts, flowing water, the waterfall's roar, rain, birdsong by day, crickets and the odd owl at night, and insects humming in the jungle. Sound starts off because browsers don't allow pages to start sound on their own; the site remembers your choice.
 
 ## How it looks realistic

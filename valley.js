@@ -142,113 +142,10 @@
   ];
 
   // ───────────────────────── landscapes ─────────────────────────
-  // trees: trees per px of width on layers 0-2 · patch: higher = more clearings between woods
-  // crest: higher = woods hug the hill tops · fronds: big foreground leaves framing the view
+  // fronds: big foreground leaves framing the view
   const BIOMES = {
-    meadow: { key: 'meadow', name: 'meadow valley', river: 0.65, trees: [1 / 45, 1 / 110, 1 / 420], patch: 0.55, crest: 1.6,
-      kinds: ['broad', 'broad', 'conifer', 'bush'], fronds: null, mist: 1, mountains: 0.8, deer: true },
-    forest: { key: 'forest', name: 'forest valley', river: 0.7, trees: [1 / 4, 1 / 9, 1 / 80], patch: 0.4, crest: 2.2,
-      kinds: ['conifer', 'conifer', 'broad', 'bush'], fronds: [1, 2], mist: 1.15, mountains: 0.85, deer: true },
-    jungle: { key: 'jungle', name: 'jungle valley', river: 0.8, trees: [1 / 3, 1 / 6, 1 / 45], patch: 0.3, crest: 1.4,
-      kinds: ['canopy', 'broad', 'palm', 'bush', 'palm'], fronds: [2, 4], mist: 1.3, mountains: 0.95, deer: false },
-  };
-
-  // Leafy crown: dark rim, mid tone, then sun-side highlights, like light falling on clumps of leaves.
-  function crownBlobs(g, cx, cy, rx, ry, n, c, r, side, detail) {
-    const blobs = [];
-    for (let i = 0; i < n; i++) {
-      const a = r.range(0, TAU), d = Math.sqrt(r());
-      blobs.push([cx + Math.cos(a) * rx * d * 0.75, cy + Math.sin(a) * ry * d * 0.7, Math.min(rx, ry * 1.6) * r.range(0.32, 0.55)]);
-    }
-    blobs.sort((p, q) => q[1] - p[1]);
-    g.fillStyle = c.leafD;
-    for (const [bx, by, br] of blobs) { g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); }
-    g.fillStyle = c.leafM;
-    for (const [bx, by, br] of blobs) { g.beginPath(); g.arc(bx + side * br * 0.18, by - br * 0.22, br * 0.78, 0, TAU); g.fill(); }
-    g.fillStyle = c.leafL;
-    for (const [bx, by, br] of blobs) { g.beginPath(); g.arc(bx + side * br * 0.4, by - br * 0.42, br * 0.4, 0, TAU); g.fill(); }
-    if (detail) {
-      for (let i = 0; i < n * 6; i++) {
-        const [bx, by, br] = blobs[(r() * blobs.length) | 0], a = r.range(0, TAU), d = br * Math.sqrt(r());
-        g.fillStyle = r.chance(0.5) ? c.leafD : c.leafL;
-        g.beginPath(); g.arc(bx + Math.cos(a) * d, by + Math.sin(a) * d, br * 0.08, 0, TAU); g.fill();
-      }
-    }
-  }
-
-  const TREES = {
-    conifer(g, x, y, h, c, r, side) {
-      const w = h * r.range(0.2, 0.3);
-      g.fillStyle = c.trunk; g.fillRect(x - h * 0.02, y - h * 0.14, h * 0.04, h * 0.15);
-      const tiers = r.int(6, 9);
-      for (let t = 0; t < tiers; t++) {
-        const f = t / tiers, ty = y - h * 0.1 - f * h * 0.82, tw = w * (1 - f * 0.85) * r.range(0.9, 1.1), th = h * 0.22;
-        g.fillStyle = c.leafD;
-        g.beginPath(); g.moveTo(x - tw, ty + th * 0.05);
-        g.quadraticCurveTo(x - tw * 0.4, ty - th * 0.25, x, ty - th);
-        g.quadraticCurveTo(x + tw * 0.4, ty - th * 0.25, x + tw, ty + th * 0.05);
-        g.quadraticCurveTo(x, ty - th * 0.12, x - tw, ty + th * 0.05); g.fill();
-        g.fillStyle = c.leafM;
-        g.beginPath(); g.moveTo(x, ty - th);
-        g.quadraticCurveTo(x + side * tw * 0.4, ty - th * 0.25, x + side * tw, ty + th * 0.05);
-        g.quadraticCurveTo(x + side * tw * 0.5, ty - th * 0.06, x + side * tw * 0.08, ty - th * 0.1); g.closePath(); g.fill();
-        if (h > 18) {
-          g.strokeStyle = c.leafL; g.lineWidth = Math.max(0.5, h * 0.008);
-          g.beginPath(); g.moveTo(x + side * tw * 0.15, ty - th * 0.75); g.quadraticCurveTo(x + side * tw * 0.45, ty - th * 0.2, x + side * tw * 0.9, ty); g.stroke();
-        }
-      }
-    },
-    broad(g, x, y, h, c, r, side) {
-      g.fillStyle = c.trunk;
-      g.beginPath(); g.moveTo(x - h * 0.035, y); g.lineTo(x - h * 0.016, y - h * 0.52); g.lineTo(x + h * 0.016, y - h * 0.52); g.lineTo(x + h * 0.035, y); g.fill();
-      if (h > 25) {
-        g.strokeStyle = c.trunk; g.lineWidth = h * 0.012;
-        for (let b = 0; b < 3; b++) { const s = b % 2 ? 1 : -1; g.beginPath(); g.moveTo(x, y - h * (0.3 + b * 0.08)); g.lineTo(x + s * h * 0.12, y - h * (0.48 + b * 0.06)); g.stroke(); }
-      }
-      crownBlobs(g, x + r.range(-0.05, 0.05) * h, y - h * 0.64, h * 0.36, h * 0.3, h > 25 ? 15 : 8, c, r, side, h > 40);
-    },
-    bush(g, x, y, h, c, r, side) {
-      crownBlobs(g, x, y - h * 0.2, h * 0.34, h * 0.2, 7, c, r, side, false);
-    },
-    canopy(g, x, y, h, c, r, side) {
-      const lean = r.range(-0.08, 0.08) * h, tx = x + lean, ty = y - h * 0.8;
-      g.strokeStyle = h > 20 ? c.bark : c.trunk; g.lineWidth = Math.max(0.8, h * 0.03); g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * 0.2, y - h * 0.45, tx, ty); g.stroke();
-      if (h > 25) {
-        g.lineWidth = h * 0.012;
-        for (let b = 0; b < 4; b++) { const s = b % 2 ? 1 : -1; g.beginPath(); g.moveTo(tx, ty + h * 0.02); g.quadraticCurveTo(tx + s * h * 0.15, ty - h * 0.02, tx + s * h * r.range(0.22, 0.34), ty - h * 0.06); g.stroke(); }
-      }
-      crownBlobs(g, tx, ty - h * 0.06, h * 0.46, h * 0.2, h > 25 ? 18 : 9, c, r, side, h > 40);
-      if (h > 30) {
-        g.strokeStyle = c.leafD; g.lineWidth = Math.max(0.5, h * 0.006);
-        for (let v = 0; v < 5; v++) { const vx = tx + r.range(-0.35, 0.35) * h; g.beginPath(); g.moveTo(vx, ty); g.quadraticCurveTo(vx + r.range(-3, 3), ty + h * 0.15, vx + r.range(-4, 4), ty + h * r.range(0.15, 0.35)); g.stroke(); }
-      }
-    },
-    palm(g, x, y, h, c, r, side) {
-      const lean = r.range(-0.25, 0.25) * h, tx = x + lean, ty = y - h * 0.88;
-      g.strokeStyle = c.bark; g.lineWidth = Math.max(0.8, h * 0.028); g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * 0.15, y - h * 0.5, tx, ty); g.stroke();
-      const nf = r.int(7, 10), fl = h * r.range(0.32, 0.42);
-      for (let q = 0; q < nf; q++) {
-        const th = -Math.PI + (q + r.range(-0.3, 0.3)) / (nf - 1) * Math.PI;
-        const ex = tx + Math.cos(th) * fl, ey = ty + Math.sin(th) * fl * 0.45 + fl * 0.45;
-        const cx = tx + Math.cos(th) * fl * 0.55, cy = ty - fl * 0.28 + Math.sin(th) * fl * 0.2;
-        const lit = Math.cos(th) * side > 0;
-        g.strokeStyle = lit ? c.leafM : c.leafD; g.lineWidth = Math.max(0.6, h * (h > 25 ? 0.008 : 0.02));
-        g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
-        if (h > 25) {
-          g.strokeStyle = lit ? c.leafL : c.leafM; g.lineWidth = Math.max(0.5, h * 0.006);
-          g.beginPath();
-          for (let u = 0.15; u < 1; u += 0.08) {
-            const iu = 1 - u, px = iu * iu * tx + 2 * iu * u * cx + u * u * ex, py = iu * iu * ty + 2 * iu * u * cy + u * u * ey;
-            const L = fl * 0.2 * (1 - u * 0.6);
-            g.moveTo(px, py); g.lineTo(px - L * 0.4, py + L);
-            g.moveTo(px, py); g.lineTo(px + L * 0.4, py + L);
-          }
-          g.stroke();
-        }
-      }
-    },
+    meadow: { key: 'meadow', name: 'meadow valley', river: 0.65, fronds: null, mist: 1, mountains: 0.8, deer: true },
+    jungle: { key: 'jungle', name: 'tropical valley', river: 0.8, fronds: [2, 4], mist: 1.3, mountains: 0.95, deer: false },
   };
 
   // ───────────────────────── flower painters ─────────────────────────
@@ -627,14 +524,13 @@
 
     const horizonY = H * R.range(0.38, 0.5);
     const gap = H - horizonY;
-    const BIOME = R.weighted([[BIOMES.meadow, 1.1], [BIOMES.forest, 1], [BIOMES.jungle, 0.85]]);
+    const BIOME = R.weighted([[BIOMES.meadow, 1.6], [BIOMES.jungle, 1]]);
     const jungle = BIOME.key === 'jungle';
     const grassHue = jungle ? R.range(100, 128) : R.range(78, 118);
     const grassSat = jungle ? R.range(44, 58) : R.range(30, 50);
     const autumn = !jungle && R.chance(0.22);
     const rainy = !!T.sun && T.name !== 'dawn' && R.chance(0.14);
     const dryness = jungle ? R.range(0, 0.12) : autumn ? R.range(0.5, 0.8) : R.range(0.1, 0.6);
-    const AUTUMN_HUES = [10, 24, 38, 50];
     const windDir = R.chance(0.65) ? 1 : -1;
     const windBias = windDir * R.range(0.2, 0.45);
 
@@ -846,16 +742,7 @@
     const inLake = (i, x, y, m = 0) => !!lake && i === lake.li && lakeD(x, y) < Math.pow(1 + m / ((lake.rx + lake.ry) / 2), 2);
     const inWater = (i, x, y, m = 0) => inRiver(x, y, m) || inLake(i, x, y, m);
     const deepW = shade(hsl(jungle ? 168 : 198, 32, 13));
-    // how much of each hill layer is wooded (0 = none); woods appear as canopy texture on the hillside
-    const FOREST = { meadow: [0.35, 0.25, 0.12, 0], forest: [1, 0.95, 0.55, 0], jungle: [1, 1, 0.75, 0] }[BIOME.key];
-    const forestAt = (i, x, y) => {
-      if (!FOREST[i]) return 0;
-      const th = lerp(0.75, BIOME.patch, FOREST[i]);
-      return smooth(th, th + 0.07, N.fbm2(x * 0.0035 / k + 300 + i * 50, y * 0.014 / k, 3));
-    };
-    const canD = hsl(grassHue + (BIOME.key === 'forest' ? 30 : 16), grassSat + 6, 11);
-    const canL = hsl(grassHue + (BIOME.key === 'forest' ? 18 : 2), grassSat + 12, jungle ? 31 : 28);
-    if (lake) { lake.shoreC = shade(FOREST[lake.li] > 0.5 ? canD : hsl(grassHue, grassSat, 20)); lake.shore = FOREST[lake.li] > 0.5 ? 0.6 : 0.35; }
+    if (lake) { lake.shoreC = shade(hsl(grassHue, grassSat, 20)); lake.shore = 0.35; }
     const bankC = hsl(32, 22, jungle ? 18 : 24);
 
     // ── Species
@@ -1016,13 +903,6 @@
           let g2 = lerp(lerp(lush[1], dry[1], dryT), deep[1], deepT);
           let b = lerp(lerp(lush[2], dry[2], dryT), deep[2], deepT);
           if (bankT > 0) { r = lerp(r, bankC[0], bankT); g2 = lerp(g2, bankC[1], bankT); b = lerp(b, bankC[2], bankT); }
-          if (i < 3 && FOREST[i]) {
-            const fm = forestAt(i, x, y);
-            if (fm > 0.001) {
-              const cl = 0.15 + 0.25 * N.fbm2(x * 0.02 / k, y * 0.05 / k, 2);
-              r = lerp(r, lerp(canD[0], canL[0], cl), fm); g2 = lerp(g2, lerp(canD[1], canL[1], cl), fm); b = lerp(b, lerp(canD[2], canL[2], cl), fm);
-            }
-          }
           // cloud shadows drifting over the land
           const cs = smooth(0.56, 0.68, N.fbm2(x * 0.0014 / k + csOff, y * 0.0055 / k, 2)) * 0.3 * daylight;
           lf *= 1 - cs;
@@ -1052,7 +932,7 @@
           const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H;
           if (lo <= ry) continue;
           const y = lerp(ry, lo, P()), len = (1.2 + (y - top) / gap * 6) * k * (0.6 + i * 0.4);
-          if (inWater(i, x, y) || forestAt(i, x, y) > 0.5) continue;
+          if (inWater(i, x, y)) continue;
           g.moveTo(x, y); g.lineTo(x + P.range(-0.4, 0.4) * len, y - len);
         }
         g.stroke();
@@ -1066,7 +946,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 3 : H;
         if (lo <= ry) continue;
         const y = lerp(ry + 1, lo, P());
-        if (inWater(i, x, y, 1) || forestAt(i, x, y) > 0.4) continue;
+        if (inWater(i, x, y, 1)) continue;
         const dn = N.fbm2(x * 0.004 / k + 50, y * 0.015 / k, 2);
         if (P() > smooth(0.35, 0.65, dn) * 0.9 + 0.04) continue;
         const depthScale = 0.6 + 0.6 * clamp((y - ry) / (gap * 0.25), 0, 1);
@@ -1075,97 +955,6 @@
         g.beginPath(); g.arc(x, y, P.range(rMin, rMax) * k * depthScale, 0, TAU); g.fill();
       }
       g.globalAlpha = 1;
-    };
-
-    // ── Trees, baked into the hill layers
-    const treeCols = (fogAmt, dh, conifer) => {
-      const fall = autumn && !conifer && !P.chance(0.2);
-      const hb = fall ? P.pick(AUTUMN_HUES) : grassHue + (jungle ? 8 : 12) + dh, sb = fall ? 68 : grassSat + (jungle ? 10 : 2), la = fall ? 8 : 0;
-      return {
-        leafD: css(shade(hsl(hb + (fall ? -4 : 8), sb, 11 + la * 0.5), fogAmt)),
-        leafM: css(shade(hsl(hb, sb + 4, 21 + la), fogAmt)),
-        leafL: css(mixc(shade(hsl(hb + (fall ? 6 : -12), sb + 6, 35 + la), fogAmt), light, 0.08 * T.dir), 0.92),
-        trunk: css(shade(hsl(24, 22, 15), fogAmt)),
-        bark: css(shade(hsl(30, 10, 44), fogAmt)),
-      };
-    };
-    const TREE_H = [[5, 12], [12, 30], [30, 85]];
-    const plantTrees = (g, i) => {
-      const dens = BIOME.trees[i];
-      if (!dens) return;
-      const ys = ridges[i], lower = i < 3 ? ridges[i + 1] : null, top = minOf(ys), bottom = lower ? maxOf(lower) : H;
-      const n = Math.round(W * dens), list = [];
-      for (let q = 0; q < n * 8 && list.length < n; q++) {
-        const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H, band = lo - ry;
-        if (band <= 2) continue;
-        const y = ry + band * Math.pow(P(), BIOME.crest) * 0.9;
-        const fmT = forestAt(i, x, y);
-        if ((fmT < 0.2 || fmT > 0.75) && !P.chance(0.04)) continue;
-        const t = clamp((y - top) / (bottom - top), 0, 1);
-        const kind = P.pick(BIOME.kinds);
-        const h = lerp(TREE_H[i][0], TREE_H[i][1], t) * k * P.range(0.7, 1.3) * (kind === 'canopy' ? 1.35 : kind === 'bush' ? 0.4 : 1);
-        if (inWater(i, x, y, h * 0.25)) continue;
-        list.push({ x, y, h, kind, t });
-      }
-      list.sort((a, b) => a.y - b.y);
-      for (const tr of list) {
-        const fz = clamp(LAYERS[i].fog + (1 - tr.t) * 0.1, 0, 0.9), side = sideAt(tr.x) >= 0 ? 1 : -1;
-        const c = treeCols(fz, tr.kind === 'conifer' ? 22 : P.range(-6, 6), tr.kind === 'conifer');
-        g.fillStyle = `rgba(0,0,0,${0.22 * (1 - fz) * daylight})`;
-        g.beginPath(); g.ellipse(tr.x - side * tr.h * 0.18, tr.y + tr.h * 0.01, tr.h * 0.28, tr.h * 0.045, 0, 0, TAU); g.fill();
-        TREES[tr.kind](g, tr.x, tr.y, tr.h, c, P, side);
-      }
-    };
-
-    // Dense woodland: thousands of small crowns packed back to front
-    const woods = (g, i) => {
-      if (!FOREST[i]) return;
-      const ys = ridges[i], lower = i < 3 ? ridges[i + 1] : null, top = minOf(ys), bottom = lower ? maxOf(lower) : H;
-      const cs = [3.2, 6.5, 13][i] * k;
-      let area = 0;
-      for (let c = 0; c < cols; c++) area += Math.max(0, (lower ? lower[c] + 4 : H) - ys[c]) * STEP;
-      const cnt = Math.min(16000, area / (cs * cs * 1.3));
-      const pts = [];
-      for (let q = 0; q < cnt; q++) {
-        const x = P() * W, ry = ridgeAt(ys, x), lo = lower ? ridgeAt(lower, x) + 4 : H;
-        if (lo <= ry) continue;
-        const y = lerp(ry + cs * 0.3, lo, P());
-        const fm = forestAt(i, x, y);
-        if (fm < 0.35 || P() > fm || inWater(i, x, y, cs)) continue;
-        pts.push([x, y]);
-      }
-      pts.sort((a, b) => a[1] - b[1]);
-      const fz = LAYERS[i].fog;
-      const sets = [0, 1, 2, 3].map((q) => {
-        const fall = autumn && q < 3;
-        const hb = fall ? AUTUMN_HUES[q] : grassHue + (jungle ? 6 : 12) + (q - 1.5) * 7, sb = fall ? 66 : grassSat + (jungle ? 12 : 4), la = fall ? 7 : 0;
-        return [css(shade(hsl(hb + (fall ? -4 : 8), sb, 10 + la * 0.5), fz)), css(shade(hsl(hb, sb + 4, 19 + q * 2 + la), fz)), css(mixc(shade(hsl(hb + (fall ? 6 : -12), sb + 6, 31 + q * 2 + la), fz), light, 0.08 * T.dir))];
-      });
-      const conSets = [0, 1].map((q) => {
-        const hb = grassHue + 32 + q * 8, sb = grassSat;
-        return [css(shade(hsl(hb, sb, 9), fz)), css(shade(hsl(hb - 6, sb + 4, 18 + q * 3), fz)), css(mixc(shade(hsl(hb - 14, sb + 6, 28), fz), light, 0.08 * T.dir))];
-      });
-      const coniferShare = BIOME.key === 'forest' ? 0.65 : BIOME.key === 'meadow' ? 0.3 : 0;
-      for (const [x, y] of pts) {
-        const t = clamp((y - top) / (bottom - top), 0, 1), r = cs * P.range(0.7, 1.3) * (0.75 + 0.5 * t);
-        const side = sideAt(x) >= 0 ? 1 : -1;
-        if (P() < coniferShare) {
-          const c = P.pick(conSets), h = r * P.range(2.6, 3.6);
-          g.fillStyle = c[0]; g.beginPath(); g.moveTo(x - r * 0.75, y); g.lineTo(x, y - h); g.lineTo(x + r * 0.75, y); g.fill();
-          g.fillStyle = c[1]; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + side * r * 0.7, y - r * 0.1); g.lineTo(x + side * r * 0.1, y - r * 0.2); g.fill();
-          if (i > 0) { g.fillStyle = c[2]; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + side * r * 0.35, y - h * 0.45); g.lineTo(x + side * r * 0.08, y - h * 0.5); g.fill(); }
-        } else {
-          const c = P.pick(sets), cy = y - r * 0.8;
-          if (i === 2) {
-            // near woods: irregular leafy clumps instead of single round crowns
-            crownBlobs(g, x, cy - r * 0.2, r * 1.25, r * 0.85, P.int(4, 7), { leafD: c[0], leafM: c[1], leafL: c[2] }, P, side, true);
-            continue;
-          }
-          g.fillStyle = c[0]; g.beginPath(); g.arc(x, cy, r, 0, TAU); g.fill();
-          g.fillStyle = c[1]; g.beginPath(); g.arc(x + side * r * 0.15, cy - r * 0.18, r * 0.78, 0, TAU); g.fill();
-          g.fillStyle = c[2]; g.beginPath(); g.arc(x + side * r * 0.36, cy - r * 0.4, r * 0.38, 0, TAU); g.fill();
-        }
-      }
     };
 
     // ── Static far canvas: mountains + far hills + mist
@@ -1260,8 +1049,6 @@
 
     renderGround(far.g, 0);
     flowerHaze(far.g, 0, 5000 * (W * H) / 1.5e6, 0.4, 0.9);
-    woods(far.g, 0);
-    plantTrees(far.g, 0);
     {
       const g = far.g, r1 = ridges[1], m1 = minOf(r1), M1 = maxOf(r1);
       const mist = g.createLinearGradient(0, m1 - gap * 0.12, 0, M1);
@@ -1305,8 +1092,6 @@
       renderGround(layer.g, i);
       tufts(layer.g, i);
       if (i === 1) flowerHaze(layer.g, 1, 3200 * (W * H) / 1.5e6, 0.5, 1.2);
-      woods(layer.g, i);
-      plantTrees(layer.g, i);
       if (lake && lake.li === i && ['dawn', 'morning', 'dusk'].includes(T.name)) {
         const g = layer.g;
         g.save(); g.translate(lake.cx, lake.cy - lake.ry * 0.2); g.scale(1, 0.18);
@@ -1340,7 +1125,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x), band = l2 - ry;
         if (band <= 0 || P() > band / maxBand) continue;
         const y = ry + 1 + P() * (band - 1);
-        if (inWater(i, x, y, 2 * k) || forestAt(i, x, y) > 0.35) continue;
+        if (inWater(i, x, y, 2 * k)) continue;
         const dn = N.fbm2(x * 0.004 / k + 50, y * 0.015 / k, 3);
         if (P() > smooth(0.3, 0.62, dn) * 0.88 + 0.08) continue;
         const si = pickSpecies(x, y), sp = species[si];
@@ -1373,7 +1158,7 @@
         const x = P() * W, ry = ridgeAt(ys, x), l2 = lo(x);
         if (l2 <= ry) continue;
         const y = ry + P() * (l2 - ry);
-        if (inWater(i, x, y) || forestAt(i, x, y) > 0.5) continue;
+        if (inWater(i, x, y)) continue;
         const t = clamp((y - top) / (bottom - top), 0, 1);
         const b = {
           x, y, h: lerp(gc.h[0], gc.h[1], t) * k * P.range(0.55, 1.35), w: gc.w * k * (0.6 + t * 0.8),
@@ -1412,7 +1197,7 @@
         const x = hx + P.range(-0.1, 0.1) * W, ry = ridgeAt(ys, x), lo = ridgeAt(lower, x);
         if (x < W * 0.05 || x > W * 0.95 || lo - ry < 10 * k) continue;
         const y = lerp(ry, lo, P.range(0.15, 0.7));
-        if (inWater(2, x, y, 10 * k) || forestAt(2, x, y) > 0.3) continue;
+        if (inWater(2, x, y, 10 * k)) continue;
         const t = clamp((y - top) / (bottom - top), 0, 1);
         scene.deer.push({ x, y, s: lerp(12, 34, t) * k * 1.9 * P.range(0.85, 1.1), dir: P.chance(0.5) ? 1 : -1, state: 'graze', timer: P.range(1, 6),
           head: 0, ph: P() * TAU, tailT: P.range(0, 3), flick: 0, fawn: q > 0 && P.chance(0.3) });
@@ -1437,7 +1222,7 @@
       const n = R.int(6, 16);
       for (let i = 0; i < n; i++) scene.particles.push({ kind: 'petal', x: P() * W, y: P() * H * 0.8, r: P.range(2, 4) * k, rot: P() * TAU, vr: P.range(-2, 2), col: P.pick(flowerCols), ph: P() * TAU });
     }
-    const leafN = BIOME.key === 'forest' ? R.int(8, 16) : autumn ? R.int(6, 12) : jungle ? R.int(3, 7) : R.int(0, 4);
+    const leafN = autumn ? R.int(6, 12) : jungle ? R.int(2, 5) : 0;
     const leafCols = (autumn ? [[10, 75, 45], [24, 85, 50], [40, 85, 52], [50, 80, 55]] : [[grassHue, 45, 32], [grassHue - 25, 55, 42], [55, 60, 50]])
       .map((c) => css(shade(hsl(c[0], c[1], c[2]))));
     for (let i = 0; i < leafN; i++) {
@@ -1510,7 +1295,7 @@
     scene.bflyPool = [];
     for (const L of scene.layers) if (L.i >= 2) for (const f of L.flowers) scene.bflyPool.push({ f, layer: L.i });
 
-    // ── Big leaves framing the foreground (forest ferns, jungle fronds)
+    // ── Big leaves framing the foreground of tropical valleys
     scene.fronds = [];
     if (BIOME.fronds) {
       const n = R.int(...BIOME.fronds), m = Math.min(W, H);
