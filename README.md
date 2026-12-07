@@ -1,5 +1,7 @@
 # Beautiful Flower Valley
 
+**Author:** Soumyadeep Sarkar · [LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/) · Idea and design by me, code written with [Claude Code](https://claude.com/claude-code)
+
 Every time you open the page, it builds a new 3D valley full of flowers. The time of day, sky, terrain, water, flowers and weather are all random. Tens of thousands of grass blades and flowers sway in the wind.
 
 ## Run it
@@ -51,9 +53,15 @@ It needs a browser with WebGL 2, which every current desktop and mobile browser 
 
 ## How I built this
 
-I designed this project and directed the build. [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, wrote the code from my instructions.
+I came up with this project and directed it from the first 2D painting to the 3D scene. [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, wrote the code from my instructions.
 
-- **My part:** the idea, the requirements, the process design, and every decision about what to build next and how it should work.
-- **Claude Code's part:** writing the code, tests and documentation to that design.
+- **My part:** the idea and the creative direction: what the valley should look like, what lives in it, what should be random, and each step of how it grew.
+- **Claude Code's part:** the three.js 3D scene, the procedural terrain, flowers and weather, and the nature sounds generated in the browser, built to that direction.
+
+**What this shows:** creative direction and step-by-step product design, and steering an AI agent through a graphics-heavy WebGL build.
 
 This is how I like to work: turn an idea into a clear specification, then steer an AI agent through each iteration until the result does what I need. It is the same approach I bring to enterprise automation.
+
+## Author
+
+**Soumyadeep Sarkar**: [Connect on LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/)
