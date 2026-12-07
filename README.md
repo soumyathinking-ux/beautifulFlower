@@ -1,6 +1,6 @@
 # Beautiful Flower Valley
 
-**Author:** Soumyadeep Sarkar · [LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/) · Idea and design by me, code written with [Claude Code](https://claude.com/claude-code)
+**Author:** Soumyadeep Sarkar · [LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6) · Idea and design by me, code written with [Claude Code](https://claude.com/claude-code)
 
 Every time you open the page, it builds a new 3D valley full of flowers. The time of day, sky, terrain, water, flowers and weather are all random. Tens of thousands of grass blades and flowers sway in the wind.
 
@@ -64,4 +64,4 @@ This is how I like to work: turn an idea into a clear specification, then steer 
 
 ## Author
 
-**Soumyadeep Sarkar**: [Connect on LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6/)
+**Soumyadeep Sarkar**: [Connect on LinkedIn](https://www.linkedin.com/in/soumyadeep-sarkar-b6a784b6)
