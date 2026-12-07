@@ -48,3 +48,12 @@ It needs a browser with WebGL 2, which every current desktop and mobile browser 
 - `src/sound.js`: the synthesised nature sounds
 - `vendor/`: three.js 0.169 and its Sky and Water add-ons (MIT licence, see `vendor/THREE-LICENSE`)
 - `classic/`: the earlier 2D version, which still works on its own
+
+## How I built this
+
+I designed this project and directed the build. [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, wrote the code from my instructions.
+
+- **My part:** the idea, the requirements, the process design, and every decision about what to build next and how it should work.
+- **Claude Code's part:** writing the code, tests and documentation to that design.
+
+This is how I like to work: turn an idea into a clear specification, then steer an AI agent through each iteration until the result does what I need. It is the same approach I bring to enterprise automation.
